@@ -1,0 +1,86 @@
+.ticket-reference {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  position: relative;
+  flex: none;
+  vertical-align: middle;
+}
+.ticket-chip {
+  min-width: 0;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: 0;
+  background: var(--chip);
+  color: var(--secondary);
+  border-radius: 5px;
+  font: 500 12px/16px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+button.ticket-chip:hover {
+  background: var(--hover);
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ticket-chip svg { flex: none; }
+.ticket-chip svg[data-state="started"] { color: var(--progress); }
+.ticket-chip svg[data-state="completed"] { color: var(--success); }
+.ticket-chip svg[data-state="canceled"] { color: var(--muted); }
+.ticket-key {
+  max-width: 17ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ticket-reference [role="tooltip"] {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  width: max-content;
+  max-width: min(60vw, 200px);
+  box-shadow: 0 2px 8px #0002;
+  font: 500 12px/1.35 var(--font);
+  color: var(--paper);
+  background: var(--text);
+  padding: 5px 8px;
+  border-radius: 5px;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.issue-markdown {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  max-width: 78ch;
+  color: var(--secondary);
+}
+.issue-markdown :is(h1,h2,h3,h4,h5,h6) {
+  font-size: 1em;
+  color: var(--text);
+  margin: 1.2em 0 .45em;
+}
+.issue-markdown :is(ol,ul) { padding-left: 1.4em; }
+.issue-markdown :is(ol,ul,p,pre,blockquote) { margin: .6em 0; }
+.issue-markdown .contains-task-list { padding-left: 0; list-style: none; }
+.issue-markdown input[type=checkbox] { vertical-align: middle; margin: 0 .25em 2px 0; }
+.issue-markdown blockquote { padding-left: 12px; border-left: 2px solid var(--line); }
+.issue-markdown :is(code,pre) {
+  font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--chip);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.issue-markdown pre { padding: 12px; white-space: pre-wrap; }
+.issue-markdown table { display: block; max-width: 100%; overflow-x: auto; border-spacing: 0; }
+.issue-markdown :is(td,th) { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+.issue-markdown > :first-child { margin-top: 0; }
+.issue-markdown > :last-child { margin-bottom: 0; }
+@media (max-width: 500px) {
+  .ticket-key { max-width: 11ch; }
+  .ticket-chip { gap: 4px; padding: 3px 5px; }
+}

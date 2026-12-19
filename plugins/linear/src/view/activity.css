@@ -1,0 +1,63 @@
+.activity-card {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0 13px 8px;
+  margin-block: 5px 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px #15182006;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.activity-card:has(.session-main:hover) { border-color: color-mix(in srgb, var(--muted) 50%, var(--line)); }
+.session-main { display: grid; width: 100%; text-align: left; padding-block: 11px 6px; border-radius: 6px; gap: 4px; }
+.session-first, .session-child, .session-status, .session-meta, .session-meta > :is(span,time,button) {
+  display: flex;
+  align-items: center;
+}
+.session-first { gap: 10px; justify-content: space-between; align-items: baseline; }
+.session-name { font-size: 14px; line-height: 1.4; font-weight: 600; letter-spacing: -.01em; }
+.session-status { flex: none; gap: 5px; color: var(--muted); font-weight: 500; font-size: 12px; }
+[data-activity=working] .session-status { color: var(--running); }
+[data-activity=waiting] .session-status { color: var(--waiting); }
+.session-child { font-size: 13px; gap: 5px; color: var(--secondary); }
+.session-summary {
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.session-meta { flex-wrap: wrap; gap: 3px 13px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.session-meta > :is(span,time) { gap: 4px; }
+.session-branch { min-width: 0; max-width: min(42%, 30ch); }
+.session-branch span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.session-checks .passing { color: var(--success); }
+.session-link {
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  margin-left: auto;
+  margin-right: -6px;
+  border-radius: 6px;
+}
+.session-link:hover { background: var(--chip); color: var(--text); }
+.created-list summary { cursor: pointer; }
+.created-list div { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+@media (max-width: 500px) {
+  .activity-card { padding-inline: 10px; }
+  .session-meta { column-gap: 9px; }
+  .session-branch { max-width: 29%; }
+  .session-first { flex-wrap: wrap; gap: 3px 8px; }
+}
+.session-context { display: inline-flex; align-items: center; gap: 9px; flex: none; }
+.session-context .session-provider { font-size: 12px; font-weight: 500; color: var(--secondary); }
+.session-context .session-status {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}

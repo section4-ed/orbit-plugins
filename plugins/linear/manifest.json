@@ -1,0 +1,12 @@
+{
+  "id": "linear-for-orbit",
+  "name": "Linear for Orbit",
+  "version": "1.1.1",
+  "orbitApi": "^1.0.0",
+  "view": "view.js",
+  "grants": ["sessions.cardData", "sessions.interactive", "connectors.read:codex-reads"],
+  "contributes": {
+    "tabs": [{ "id": "projects", "label": "Projects" }],
+    "home.sessionActions": [{ "id": "link-to-linear", "label": "Link to Linear" }]
+  }
+}

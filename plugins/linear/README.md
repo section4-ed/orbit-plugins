@@ -1,0 +1,59 @@
+# Linear for Orbit
+
+Linear for Orbit adds a **Projects** tab, a **Link to Linear** editor for session cards and an **Open in Linear** action for verified tickets. This repository includes a standalone preview with two synthetic accounts.
+
+![Projects in dark mode showing sample Linear issues and linked Orbit sessions grouped by project](docs/projects-dark.png)
+
+## Run the preview
+
+Use Node 24 and pnpm 9.15.4. With mise, select Node 24 for this shell with `export PATH="$(mise where node@24)/bin:$PATH"`.
+
+```sh
+corepack pnpm@9.15.4 install --frozen-lockfile
+corepack pnpm@9.15.4 dev:preview
+```
+
+Open [Projects](http://127.0.0.1:4173/) or start directly at [Home](http://127.0.0.1:4173/#home). **Sample data → Reset sample data** clears preview preferences, titles and links for the active sample account, then reopens the original sample account. Each sample account keeps its own saved choices.
+
+- **Projects** starts with Reporting infrastructure and Developer experience pinned. Mobile onboarding follows the activity of MOB-12. In **Sample data**, choose **Working**, **Needs you** or **Idle** to change that session.
+- Search for `10` in **Choose projects** to see the ambiguous ENG-10 and DES-10 results. Pick one to jump to it. To link a card to a project without linking an issue, open **Link to Linear**, choose **Project**, type `10` and select **Migrate endpoints**.
+- On Home, **Review endpoint changes** opens **Verify export compatibility**, the waiting child. ENG-10 is the primary issue and ENG-42 is a separate created ticket. Use **Insert a delayed issue** to add ENG-9 above it, or **Move ENG-10 and fail its page** to move the waiting card to Developer experience and exercise **Retry**.
+- **Switch account** and **Simulate access loss** demonstrate the account boundary. **New session**, issue-level start buttons and **Open in Linear** show the simulated destination locally. The composer’s **Send** button is disabled.
+
+The preview runs without Orbit, a provider process, credentials or a Linear service. It uses local storage and in-memory sample responses. An installed Orbit build and an isolated profile are still needed to verify SDK callbacks and navigation, migration from an older selection, live Codex reads and revocation, real launch and composer behavior, and activity while another desktop application has focus.
+
+## Run the checks
+
+```sh
+corepack pnpm@9.15.4 typecheck
+corepack pnpm@9.15.4 test
+corepack pnpm@9.15.4 exec playwright install chromium
+corepack pnpm@9.15.4 test:preview
+```
+
+Install Chromium once if Playwright’s browser is missing. The browser suite starts its own loopback server on port 4174 and checks Projects and Home, persistence, activity, window widths and themes, local action routes, and account changes. It fails on page errors, requests outside that origin and non-GET requests.
+
+## Attribution
+
+The read contract and parsing behavior build on [Orbit at 1545f82](https://github.com/dudleyf/orbit/tree/1545f82df4c1100a7bedf1b60face60281f51fb4). The original MIT notice is included in [LICENSE](LICENSE).
+
+## Build the Orbit plugin
+
+Use Node 24, pnpm 9.15.4 and Info-ZIP's `zip` and `unzip` tools. After installing dependencies, run the following commands from this directory.
+
+```sh
+corepack pnpm@9.15.4 build
+corepack pnpm@9.15.4 package:plugin
+```
+
+The packaging command rebuilds in production mode, embeds styles and license notices in the local view, and prints the SHA-256 of `dist/orbit-plugin.zip`. Its two entries are `manifest.json` and `view.js`. The seven read definitions are bundled as request validators. Orbit supplies the public API through `window.orbitPlugin`, enforces the read profile, verifies the Codex connection and decides whether access is trusted. The package contains no trust key or SDK runtime.
+
+### Install and manage a published release
+
+A compatible Orbit host must support the Projects bridge in API 1.0. A GitHub release needs a tag matching the manifest version and one asset named `orbit-plugin.zip` with a GitHub SHA-256 digest. In **Settings → Plugins**, paste the published repository URL and review the source, version and permissions before installing.
+
+- Session card access covers displayed text, commands, paths and prompt-derived titles. Interactive access enables opening conversations and asking Orbit to prepare a draft. Orbit owns review and Send. Initial instructions and background execution are excluded.
+- Connect Linear through the existing Codex account. If permissions or identity cannot be verified, check the connection in Orbit before retrying. Opening Projects starts account-scoped reads. Opening **Link to Linear** requests choices for that conversation. **Sync now** refreshes the visible stack.
+- Use the same settings to check for updates, disable or remove the plugin. Disabling keeps preferences and links. Review the retention choice during removal. Erasing plugin data discards saved links and preferences. Orbit owns the conversations throughout.
+
+The build pins the portable Orbit 1.0 guest declarations in `sdk/orbit-projects-v1.d.ts` by SHA-256. The package step checks these bytes and the required grants before building. The archive includes the read profile. Orbit verifies the user’s approval of this exact profile before connecting. This version runs while a view is open. It has no background worker or initial-instruction access.

@@ -1,0 +1,31 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFile, utimes, writeFile } from 'node:fs/promises'
+import { build } from 'vite'
+import manifest from '../manifest.json' with { type: 'json' }
+import pkg from '../package.json' with { type: 'json' }
+
+const sdk = await readFile('sdk/orbit-projects-v1.d.ts')
+if (createHash('sha256').update(sdk).digest('hex') !== '3ce567a4efaaf952b28055ba8de9d5808512d0ee419f9324991c497f8ab3458f') {
+  throw new Error('Orbit guest API declarations changed. Review the SDK pin before packaging.')
+}
+const required = ['sessions.cardData','sessions.interactive','connectors.read:codex-reads']
+if (JSON.stringify(manifest.grants) !== JSON.stringify(required)) throw new Error('Check the Projects permissions')
+if (manifest.version !== pkg.version || manifest.orbitApi !== '^1.0.0' || manifest.view !== 'view.js') {
+  throw new Error('Check manifest version and Orbit API')
+}
+process.env.NODE_ENV = "production"
+await build()
+const license = await readFile('LICENSE', 'utf8') + '\n' + await readFile('dist/.vite/license.md', 'utf8')
+const code = '/*!\n' + license.replaceAll('*/', '* /') + '\n*/\n' + await readFile('dist/view.js', 'utf8')
+if (Buffer.byteLength(code) > 2 * 1024 * 1024 || /\/Users\/|process\.env|\bfetch\(|ipcRenderer|BEGIN PRIVATE KEY/.test(code)) {
+  throw new Error('Unsafe or oversized guest script')
+}
+await writeFile('dist/view.js', code)
+const connector = JSON.parse(await readFile('profiles/codex-reads.json', 'utf8'))
+await writeFile('dist/manifest.json', JSON.stringify({ ...manifest, connector }))
+const entries = ['manifest.json', 'view.js']
+for (const file of entries) await utimes('dist/' + file, 946684800, 946684800)
+const bytes = execFileSync('zip', ['-Xq', '-', ...entries], {cwd:'dist', env:{...process.env,TZ:'UTC'}, maxBuffer:3 * 1024 * 1024})
+await writeFile('dist/orbit-plugin.zip', bytes)
+console.log('dist/orbit-plugin.zip', manifest.version, createHash('sha256').update(bytes).digest('hex'))

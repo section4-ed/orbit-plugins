@@ -1,0 +1,63 @@
+.preview-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+.preview-page {
+  width: min(100%, 900px);
+  flex: 1;
+  min-height: 0;
+  margin-inline: auto;
+  overflow-y: auto;
+  padding: 20px 24px 32px;
+}
+.preview-page h1 {
+  margin-bottom: 14px;
+  font-size: 20px;
+  font-weight: 630;
+}
+.preview-page h1 svg { margin-right: 6px; }
+.home-sessions {
+  display: grid;
+  gap: 10px;
+}
+.preview-destination p { margin-bottom: 8px; }
+.preview-back, .preview-send {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--chip);
+}
+.preview-back { margin-bottom: 16px; }
+.preview-back:hover { background: var(--hover); }
+.preview-url { overflow-wrap: anywhere; }
+@media (max-width: 620px) {
+  .preview-page { padding-inline: 15px; }
+}
+
+.home-session { position: relative; }
+.home-session .activity-card { padding-right: 38px; }
+.preview-rename {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  padding: 5px;
+  border-radius: 6px;
+  color: var(--secondary);
+}
+.preview-rename:hover { background: var(--hover); }
+.rename-form label { display: grid; gap: 5px; margin-block: 12px; }
+.rename-form input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+}
+.rename-form footer { display: flex; justify-content: end; gap: 8px; }
+.rename-form footer button { border-radius: 7px; padding: 7px 14px; background: var(--chip); }
+.rename-form footer button:last-child { color: var(--paper); background: var(--text); }

@@ -1,0 +1,51 @@
+.sample { position: relative; }
+.sample-toggle, .sample-panel button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.sample-toggle {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 8px;
+  color: var(--secondary);
+  background: var(--chip);
+}
+.sample-toggle:hover, .sample-toggle[aria-expanded=true], .sample-panel button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.sample-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 9px);
+  z-index: 30;
+  width: min(292px, 80vw);
+  max-height: calc(100dvh - 64px);
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+  padding: 8px;
+  text-align: left;
+}
+.sample-panel p { font-size: 13px; padding: 6px 9px 12px; color: var(--secondary); }
+.sample-panel strong { font-weight: 600; color: var(--text); }
+.sample-panel button { width: 100%; text-align: left; padding: 8px 9px; }
+.sample-panel fieldset {
+  margin: 0 0 6px;
+  padding: 6px 5px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.sample-panel legend { padding: 0 4px; font-size: 12px; color: var(--muted); }
+.sample-panel fieldset div { display: flex; gap: 4px; }
+.sample-panel fieldset button { justify-content: center; white-space: nowrap; background: var(--chip); }
+.sample-panel fieldset button:hover { background: var(--hover); }
+@media (max-width: 380px) {
+  .sample-toggle { gap: 3px; padding-inline: 5px; }
+  .sample-toggle > svg:first-child { display: none; }
+}

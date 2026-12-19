@@ -1,0 +1,30 @@
+.link-editor p { font-size: 13px; color: var(--secondary); margin-block: 7px; }
+.link-editor .link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--secondary);
+}
+.link-editor .link-row strong { font-size: 13px; min-width: 100px; flex: 1; font-weight: 500; overflow-wrap: anywhere; color: var(--text); }
+.link-editor .link-row button { padding: 4px; color: var(--running); border-radius: 5px; }
+.link-mode { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--chip); margin: 15px 0 8px; }
+.link-mode button { padding: 5px 14px; border-radius: 7px; font-size: 13px; color: var(--secondary); }
+.link-mode button[aria-pressed=true] { color: var(--text); background: var(--paper); box-shadow: 0 1px 4px #0001; }
+.link-editor .project-picker { padding-inline: 0; }
+.link-editor .project-picker [role=listbox] { max-height: min(30dvh, 235px); }
+.link-editor footer { display: flex; align-items: center; justify-content: end; gap: 8px; margin-top: 14px; }
+.link-editor footer button { border-radius: 7px; padding: 7px 14px; font-weight: 500; }
+.link-editor footer button:hover, .link-editor .link-row button:hover { background: var(--chip); }
+.link-editor footer button:first-child:nth-last-child(3) { color: var(--waiting); margin-right: auto; }
+.link-editor footer button:last-child { color: var(--paper); background: var(--text); }
+.link-editor [role=alert] { color: var(--waiting); }
+
+@media (max-width: 500px) {
+  .link-editor .link-issue { display: grid; grid-template-columns: auto 1fr auto auto; }
+  .link-editor .link-issue .ticket-chip { justify-self: start; }
+  .link-editor .link-issue strong { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+}
