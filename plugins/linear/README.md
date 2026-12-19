@@ -1,12 +1,12 @@
 # Linear for Orbit
 
-Linear for Orbit adds a **Projects** tab, a **Link to Linear** editor for session cards and an **Open in Linear** action for verified tickets. This repository includes a standalone preview with two synthetic accounts.
+Linear for Orbit adds a **Projects** tab, a **Link to Linear** editor for session cards and an **Open in Linear** action for verified tickets. This directory includes a standalone preview with two synthetic accounts.
 
 ![Projects in dark mode showing sample Linear issues and linked Orbit sessions grouped by project](docs/projects-dark.png)
 
 ## Run the preview
 
-Use Node 24 and pnpm 9.15.4. With mise, select Node 24 for this shell with `export PATH="$(mise where node@24)/bin:$PATH"`.
+Run the commands in this guide from `plugins/linear/`. Use Node 24 and pnpm 9.15.4. With mise, select Node 24 for this shell with `export PATH="$(mise where node@24)/bin:$PATH"`.
 
 ```sh
 corepack pnpm@9.15.4 install --frozen-lockfile
@@ -50,10 +50,10 @@ The packaging command rebuilds in production mode, embeds styles and license not
 
 ### Install and manage a published release
 
-A compatible Orbit host must support the Projects bridge in API 1.0. A GitHub release needs a tag matching the manifest version and one asset named `orbit-plugin.zip` with a GitHub SHA-256 digest. In **Settings → Plugins**, paste the published repository URL and review the source, version and permissions before installing.
+A compatible Orbit host must support the Projects bridge in API 1.0. Tag each GitHub release `linear-for-orbit-v<version>` using the version in `manifest.json`. Attach `dist/orbit-plugin.zip` as `orbit-plugin.zip` with a GitHub SHA-256 digest. In **Settings → Plugins**, paste the exact release URL from [Section’s releases](https://github.com/section4-ed/orbit-plugins/releases), choose **Review with GitHub CLI** and review the source, version and permissions before installing.
 
 - Session card access covers displayed text, commands, paths and prompt-derived titles. Interactive access enables opening conversations and asking Orbit to prepare a draft. Orbit owns review and Send. Initial instructions and background execution are excluded.
 - Connect Linear through the existing Codex account. If permissions or identity cannot be verified, check the connection in Orbit before retrying. Opening Projects starts account-scoped reads. Opening **Link to Linear** requests choices for that conversation. **Sync now** refreshes the visible stack.
-- Use the same settings to check for updates, disable or remove the plugin. Disabling keeps preferences and links. Review the retention choice during removal. Erasing plugin data discards saved links and preferences. Orbit owns the conversations throughout.
+- To update, choose **Update** and paste the newer release URL. You can also disable or remove the plugin from Settings. Disabling keeps preferences and links. Review the retention choice during removal. Erasing plugin data discards saved links and preferences. Orbit owns the conversations throughout.
 
 The build pins the portable Orbit 1.0 guest declarations in `sdk/orbit-projects-v1.d.ts` by SHA-256. The package step checks these bytes and the required grants before building. The archive includes the read profile. Orbit verifies the user’s approval of this exact profile before connecting. This version runs while a view is open. It has no background worker or initial-instruction access.
