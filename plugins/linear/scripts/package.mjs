@@ -5,13 +5,13 @@ import { build } from 'vite'
 import manifest from '../manifest.json' with { type: 'json' }
 import pkg from '../package.json' with { type: 'json' }
 
-const sdk = await readFile('sdk/orbit-projects-v1.d.ts')
-if (createHash('sha256').update(sdk).digest('hex') !== '3ce567a4efaaf952b28055ba8de9d5808512d0ee419f9324991c497f8ab3458f') {
+const sdk = await readFile('sdk/orbit-projects-v0.0.1.d.ts')
+if (createHash('sha256').update(sdk).digest('hex') !== '2267337e3b496f3eff4cabcefead48c91d5de05e39878fe3caa85e730fc503f5') {
   throw new Error('Orbit guest API declarations changed. Review the SDK pin before packaging.')
 }
 const required = ['sessions.cardData','sessions.interactive','connectors.read:codex-reads']
 if (JSON.stringify(manifest.grants) !== JSON.stringify(required)) throw new Error('Check the Projects permissions')
-if (manifest.version !== pkg.version || manifest.orbitApi !== '^1.0.0' || manifest.view !== 'view.js') {
+if (manifest.version !== pkg.version || manifest.orbitApi !== '0.0.1' || manifest.view !== 'view.js') {
   throw new Error('Check manifest version and Orbit API')
 }
 process.env.NODE_ENV = "production"

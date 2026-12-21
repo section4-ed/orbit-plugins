@@ -1,4 +1,4 @@
-import type { ProjectsApi } from '../../sdk/orbit-projects-v1'
+import type { ProjectsApi } from '../../sdk/orbit-projects-v0.0.1'
 import { isUuid } from '../data/parse'
 import { validateRequest } from '../data/profile'
 import { LinearReadError, type Reader } from '../data/reader'
