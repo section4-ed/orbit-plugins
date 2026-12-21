@@ -47,7 +47,7 @@ async function read(reader: Reader, request: ReadRequest, signal: AbortSignal): 
 
 async function allPages<T>(
   reader: Reader, signal: AbortSignal, field: 'projects' | 'issues',
-  request: (cursor: string | null) => ReadRequest, parse: (row: unknown) => T,
+  request: (cursor: string | null) => ReadRequest, parse: (row: unknown) => T, progress?: (count: number) => void,
 ): Promise<T[]> {
   const rows: T[] = []
   const cursors = new Set<string>()
@@ -55,6 +55,7 @@ async function allPages<T>(
   for (let page = 0; page < pageLimit; page++) {
     const result: Page<T> = parsePage(await read(reader, request(cursor), signal), field, parse)
     for (const row of result.rows) rows.push(row)
+    progress?.(rows.length)
     cursor = result.nextCursor
     if (cursor === null) return rows
     if (cursors.has(cursor)) throw new Error(`Linear repeated a page of ${field}.`)
@@ -91,13 +92,13 @@ async function assignedProjects(reader: Reader, signal: AbortSignal): Promise<Se
   }
 }
 
-export async function loadCatalog(reader: Reader, signal: AbortSignal): Promise<Catalog> {
+export async function loadCatalog(reader: Reader, signal: AbortSignal, progress?: (count: number) => void): Promise<Catalog> {
   const siblings = new AbortController()
   const sharedSignal = AbortSignal.any([signal, siblings.signal])
   const listed: Promise<{ rows: Project[] } | { error: unknown }> = allPages(reader, sharedSignal, 'projects', cursor => ({
     operation: 'list_projects',
     args: { fields: ['id', 'uuid', 'name', 'lead', 'members'], includeArchived: false, ...(cursor && { cursor }) },
-  }), row => parseCatalogProject(row, reader.identity.userId)).then(rows => ({ rows }), error => {
+  }), row => parseCatalogProject(row, reader.identity.userId), progress).then(rows => ({ rows }), error => {
     sharedSignal.throwIfAborted()
     if (error instanceof LinearReadError && error.kind === 'denied') throw error
     // Assignment access can still be denied after a transient project-list failure.

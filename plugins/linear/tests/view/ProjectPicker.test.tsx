@@ -70,3 +70,14 @@ it('uses verified links only and never publishes stale lookups', async () => {
   expect(lookup.mock.calls.map(args => args[0])).toEqual(['ENG-10','OPS-10'])
   expect(screen.queryByText('Migrate endpoints')).toBeNull()
 })
+
+it('clears filters that hide projects without discarding the search or fetching again', () => {
+  const { input, lookup } = setup()
+  fireEvent.change(input, {target:{value:'Billing'}})
+  fireEvent.click(screen.getByLabelText('My projects'))
+  expect(screen.queryByRole('option')).toBeNull()
+  fireEvent.click(screen.getByRole('button', {name:'Clear filters'}))
+  expect(input).toHaveValue('Billing')
+  expect(screen.getByRole('option')).toHaveTextContent('Billing')
+  expect(lookup).not.toHaveBeenCalled()
+})

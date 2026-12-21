@@ -78,3 +78,50 @@ it('reconnects after a failed connection and publishes a changed Home issue befo
   expect(api.call.mock.calls.slice(-3).map(([method]) => method)).toEqual(['save','labels','close'])
   expect(api.call.mock.calls.at(-2)?.[1]).toEqual({labels:[expect.objectContaining({ref:sampleSessionRefs.unlinked,text:'ENG-10'})]})
 })
+
+it('explains how to reconnect a revoked account without retrying a closed bridge', async () => {
+  const api = host()
+  api.call.mockRejectedValueOnce(new Error('denied'))
+  render(<OrbitView api={api} kind="tab"/>)
+  fireEvent.click(await screen.findByText('Connect Linear'))
+  expect(screen.getByText(/Settings → Plugins → Linear/)).toBeVisible()
+  expect(screen.getByText(/reopen the Linear tab/)).toBeVisible()
+  expect(screen.queryByRole('button', {name:'Retry'})).toBeNull()
+  expect(screen.queryByText(/Connected to Linear/)).toBeNull()
+  expect(api.call).toHaveBeenCalledTimes(1)
+})
+
+it('distinguishes a partial list, a failed continuation, zero visible projects and a successful retry', async () => {
+  const api = host()
+  const original = api.call.getMockImplementation()!
+  let pages = 0
+  let rejectPage!: (error: Error) => void
+  const pending = new Promise<never>((_, reject) => { rejectPage = reject })
+  api.call.mockImplementation(async (method, input) => {
+    if (method === 'read' && (input as ReadRequest).operation === 'list_projects') {
+      pages++
+      if (pages === 2) return pending
+      if (pages === 3) return {projects:[],hasNextPage:false}
+      if (pages === 4) throw new Error('transient')
+    }
+    return original(method, input)
+  })
+  render(<OrbitView api={api} kind="tab"/>)
+  expect(await screen.findByText(/2 found so far/)).toBeVisible()
+  expect(screen.getByText('orbit-sample')).toBeVisible()
+  expect(screen.getByRole('button', {name:'Choose projects'})).toBeDisabled()
+  expect(screen.queryByText(/No matching projects/)).toBeNull()
+  rejectPage(new Error('private diagnostic'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/load Linear projects/)
+  expect(screen.queryByText(/private diagnostic/)).toBeNull()
+  fireEvent.click(screen.getByRole('button',{name:'Retry'}))
+  expect(await screen.findByText(/No projects visible in orbit-sample/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button',{name:'Check again'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/refresh Linear projects/)
+  expect(screen.getByText(/No projects visible in orbit-sample/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button',{name:'Retry'}))
+  await screen.findByRole('region', {name:'Reporting infrastructure'})
+  fireEvent.click(screen.getByRole('button',{name:'Choose projects'}))
+  expect(screen.getAllByRole('option')).toHaveLength(4)
+  expect(pages).toBe(6)
+})

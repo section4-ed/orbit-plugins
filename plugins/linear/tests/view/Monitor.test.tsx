@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Monitor, type MonitorProps } from '../../src/view/Monitor'
 import { projectTree } from '../../src/data/tree'
 
@@ -19,7 +19,7 @@ function setup(): MonitorProps {
     }],
     pins:['p1'],running:new Set(['p1']),filters:{mine:false,working:false},setFilters:vi.fn(),lookup:async () => [issue],
     choose:vi.fn(),query:'',setQuery:vi.fn(),all:false,includeActive:true,setAll:vi.fn(),setIncludeActive:vi.fn(),
-    positions:{normal:null,search:null},saveAnchor:vi.fn(),jump:null,refresh:vi.fn(),refreshing:false,
+    positions:{normal:null,search:null},saveAnchor:vi.fn(),jump:null,refresh:vi.fn(),refreshing:false,initialProgress:null,catalogFailed:false,
   }
 }
 
@@ -44,7 +44,7 @@ it('shows combined load from folded projects and keeps the picker separate from 
 it('keeps an empty stack intentional and offers a way to choose projects', () => {
   const props = setup()
   render(<Monitor {...props} sections={[]} pins={[]} includeActive={false} />)
-  fireEvent.click(screen.getByText('Add a project'))
+  fireEvent.click(screen.getByText('Browse your Linear projects'))
   expect(screen.getByRole('combobox')).toHaveFocus()
   fireEvent.keyDown(screen.getByRole('combobox'), {key:'Escape'})
   expect(screen.getByRole('button',{name:'Choose projects'})).toHaveFocus()
@@ -64,4 +64,21 @@ it('shows the active provider beside status in the updated activity layout', () 
   }}]
   render(<Monitor {...props}/>)
   expect(screen.getByText('Codex').closest('.session-first')).toHaveTextContent('Needs you')
+})
+
+it('does not revisit project choices as the activity clock ticks', () => {
+  vi.useFakeTimers()
+  try {
+    const props = setup()
+    const read = vi.fn(() => project.name)
+    props.catalog.projects = [{...project, get name() { return read() }}]
+    render(<Monitor {...props}/>)
+    fireEvent.click(screen.getByRole('button',{name:'Choose projects'}))
+    expect(read).toHaveBeenCalled()
+    read.mockClear()
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(read).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
 })

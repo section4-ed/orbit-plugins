@@ -52,7 +52,7 @@ function readMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Could not read Linear. Try again.'
 }
 
-export function createProjectController(reader: Reader): ProjectController {
+export function createProjectController(reader: Reader, progress?: (count: number) => void): ProjectController {
   const listeners = new Set<() => void>()
   const pages = new Map<string, ProjectPage>()
   let current = generation(reader)
@@ -168,7 +168,10 @@ export function createProjectController(reader: Reader): ProjectController {
   async function readCatalog(source: Generation) {
     let catalogRefreshed = false
     try {
-      const catalog = await loadCatalog(source.reader, source.abort.signal)
+      // Report progress on first load, but never treat partial pages as the verified catalog.
+      const catalog = await loadCatalog(source.reader, source.abort.signal, projectsRead => {
+        if (accept(source) && !snapshot.catalog) progress?.(projectsRead)
+      })
       if (!accept(source)) return
       allowed = new Set(catalog.projects.map(project => project.id))
       for (const id of pages.keys()) {

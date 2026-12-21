@@ -56,7 +56,14 @@ function linkReason(source: string | undefined) {
 export function createModel(services: Services) {
   const { reader, preferences } = services
   const identity = reader.identity
-  const controller = createProjectController(reader)
+  // Page counts change only the loading hint. Never reconcile session links for progress.
+  let projectsRead = 0
+  const controller = createProjectController(reader, count => {
+    if (disposed || denied || paused || projectsRead === count) return
+    projectsRead = count
+    snapshot = { ...snapshot, monitor: { ...snapshot.monitor, initialProgress: count } }
+    for (const listener of listeners) listener()
+  })
   const listeners = new Set<() => void>()
   const verified = new Map<string, IssueMatch | null>()
   const wrappers = new WeakMap<ProjectTree, FreshPage>()
@@ -381,11 +388,12 @@ export function createModel(services: Services) {
       setIncludeActive: value => changePrefs({ includeActive: value }),
       filters: prefs.filters, setFilters: value => changePrefs({ filters: value }), pins: prefs.pins,
       running: placement.working, lookup: lookupIssues, choose, positions, saveAnchor, jump,
-      refresh: () => { void refresh() }, refreshing: current.catalogLoading,
+      refresh: () => { void refresh() }, refreshing: current.catalogLoading || (!catalog && !current.catalogError),
+      initialProgress: catalog ? null : projectsRead, catalogFailed: !!current.catalogError,
     }
     return {
       monitor, placement, sessions, book, homeCatalog: editorCatalog ?? catalog, denied: denied || current.denied,
-      catalogError: current.catalogError, actionError,
+      actionError,
     }
   }
 
@@ -406,6 +414,7 @@ export function createModel(services: Services) {
     const refreshing = !catalogLoading && current.catalogLoading
     catalogLoading = current.catalogLoading
     if (refreshing && !denied) {
+      projectsRead = 0
       attemptedKeys.clear()
       for (const id of linkedIds()) void exact(id)
     }

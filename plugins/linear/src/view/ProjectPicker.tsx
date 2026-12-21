@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { memo, useEffect, useId, useState } from 'react'
 import { Pin, Search } from 'lucide-react'
 import { isIssueNumber, verifyIssueUrl } from '../data/parse'
 import type { Catalog, IssueMatch, Project } from '../data/types'
@@ -24,7 +24,7 @@ export function lookupKey(text: string, catalog: Catalog): string | null {
   return isIssueNumber(upper) ? upper : verifyIssueUrl(value, catalog.identity)?.key ?? null
 }
 
-export function ProjectPicker({ catalog, filters, setFilters, running, pins, lookup, choose, dismiss }: Props) {
+export const ProjectPicker = memo(function ProjectPicker({ catalog, filters, setFilters, running, pins, lookup, choose, dismiss }: Props) {
   const [text, setText] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   const [selected, setSelected] = useState(-1)
@@ -46,19 +46,28 @@ export function ProjectPicker({ catalog, filters, setFilters, running, pins, loo
   }, [query, workspaceId, userId, lookup, retry])
 
   const unavailable = catalog.assignmentsAvailable === false || catalog.projects.some(p => p.mine === undefined)
-  const projects = catalog.projects.filter(p => (!filters.mine || unavailable || p.mine)
-    && (!filters.working || !running || running.has(p.id)))
+  const { projects } = catalog
+  const needle = text.trim().toLowerCase()
   const words = text.trim().toLocaleLowerCase().split(/\s+/)
   const options: Choice[] = []
+  let filtered = false
+  function add(project: Project, issue?: IssueMatch) {
+    if ((filters.mine && !unavailable && !project.mine) || (filters.working && running && !running.has(project.id))) {
+      filtered = true
+    } else options.push(issue ? { project, issue } : { project })
+  }
   if (query && result?.query === query) {
     for (const issue of result.matches) {
       const project = projects.find(p => p.id === issue.projectId)
-      if (project) options.push({ project, issue })
+      if (project) add(project, issue)
     }
   } else if (!query) {
     for (const project of projects) {
-      if (words.every(w => project.name.toLocaleLowerCase().includes(w)) ||
-          project.key.toLowerCase().startsWith(text.trim().toLowerCase())) options.push({ project })
+      if (!needle || project.key.toLowerCase().startsWith(needle)) add(project)
+      else {
+        const name = project.name.toLocaleLowerCase()
+        if (words.every(word => name.includes(word))) add(project)
+      }
     }
   }
 
@@ -115,6 +124,10 @@ export function ProjectPicker({ catalog, filters, setFilters, running, pins, loo
     </div>
     {busy ? <p role="status">Looking up issues…</p>
       : query && result?.error ? <p role="alert">Issue lookup failed. <button type="button" onClick={() => setRetry(n => n + 1)}>Retry</button></p>
-      : !options.length && <p role="status">No matching projects. Try another name or change the filters.</p>}
+      : !options.length && <p role="status">
+          {filtered ? <>No projects match these filters. <button type="button"
+            onClick={() => changeFilter({ mine: false, working: false })}>Clear filters</button></>
+            : 'No matching projects. Try another name or change the filters.'}
+        </p>}
   </div>
-}
+})

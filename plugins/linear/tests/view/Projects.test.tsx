@@ -213,3 +213,16 @@ it('restores the position and focus of the related reference used to open a conv
   expect(returned).toHaveFocus()
   expect(returned.getBoundingClientRect().y).toBe(cardY)
 })
+
+it('reports each catalog page without reconciling session links again', async () => {
+  const {model} = setup([], {sessions:{revision:0, families:[]}, book:{entries:{}}})
+  const progress = new Map<number, ReturnType<typeof model.getSnapshot>['placement']>()
+  model.subscribe(() => {
+    const {monitor, placement} = model.getSnapshot()
+    if (monitor.initialProgress !== null) progress.set(monitor.initialProgress, placement)
+  })
+  model.setVisible(true)
+  await model.refresh()
+  expect([...progress.keys()]).toEqual([0, 2, 4])
+  expect(new Set(progress.values()).size).toBe(1)
+})

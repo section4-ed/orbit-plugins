@@ -23,7 +23,7 @@ it('preserves focus through the temporary card shown before the issue page arriv
     }],
     pins:['p1'],running:new Set(),filters:{mine:false,working:false},setFilters:vi.fn(),lookup:async () => [issue],
     choose:vi.fn(),query:'',setQuery:vi.fn(),all:false,includeActive:true,setAll:vi.fn(),setIncludeActive:vi.fn(),
-    positions:{normal:anchor,search:null,focusAnchor:anchor},saveAnchor:vi.fn(),jump:null,refresh:vi.fn(),refreshing:false,
+    positions:{normal:anchor,search:null,focusAnchor:anchor},saveAnchor:vi.fn(),jump:null,refresh:vi.fn(),refreshing:false,initialProgress:null,catalogFailed:false,
   }
   const view = render(<Monitor {...props}/>)
   expect(screen.getByText('Waiting')).toBeVisible()

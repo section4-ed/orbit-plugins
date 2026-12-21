@@ -4,6 +4,22 @@ Linear for Orbit adds a **Linear** tab, a **Link to Linear** editor for session 
 
 ![Projects in dark mode showing sample Linear issues and linked Orbit sessions grouped by project](docs/projects-dark.png)
 
+## Connect and find projects
+
+Orbit uses the Linear connection on the ChatGPT account signed in to Codex. In ChatGPT, open
+**Settings → Plugins → Linear**, choose **Connect** and authorize your workspace. Check
+**Settings → Plugins** in Orbit for the plugin’s permissions. If access expired, switch to Home and reopen
+the Linear tab after reconnecting. The plugin never asks for an API key.
+
+The Linear tab shows the verified workspace and the first eight characters of the Linear user ID.
+Hover over either for its full ID. Project discovery reads all non-archived projects you can access.
+When the list is ready, choose **Browse your Linear projects** and select a project to pin it here.
+Use **Projects** to add more. The main search only searches projects already on the tab.
+
+If the list looks empty, check the connected workspace and team permissions, then use **Check again**.
+In the picker, clear **My projects** and **Working sessions** to see the whole list. If a refresh fails,
+**Retry** requests the list again. The last successful list stays visible until access changes.
+
 ## Run the preview
 
 Run the commands in this guide from `plugins/linear/`. Use Node 24 and pnpm 9.15.4. With mise, select Node 24 for this shell with `export PATH="$(mise where node@24)/bin:$PATH"`.
@@ -45,7 +61,7 @@ corepack pnpm@9.15.4 exec playwright install chromium
 corepack pnpm@9.15.4 test:preview
 ```
 
-Install Chromium once if Playwright’s browser is missing. The browser suite starts its own loopback server on port 4174 and checks Linear and Home, persistence, activity, window widths and themes, local action routes, and account changes. It fails on page errors, requests outside that origin and non-GET requests.
+Install Chromium once if Playwright’s browser is missing. The browser suite starts its own loopback server on port 4174 (override with `LINEAR_PREVIEW_PORT`) and checks Linear and Home, persistence, activity, window widths and themes, local action routes, and account changes. It fails on page errors, requests outside that origin and non-GET requests.
 
 ## Attribution
 
@@ -68,6 +84,6 @@ A compatible Orbit host must support the Projects bridge in experimental API `0.
 
 - Session card access covers displayed text, commands, paths and prompt-derived titles. Interactive access enables opening conversations and asking Orbit to prepare a draft. Orbit owns review and Send. Initial instructions and background execution are excluded.
 - Connect Linear through the existing Codex account. If permissions or identity cannot be verified, check the connection in Orbit before retrying. Opening the Linear tab starts account-scoped reads. Opening **Link to Linear** requests choices for that conversation. **Sync now** refreshes the visible stack.
-- To update, choose **Update** and paste the newer release URL. You can also disable or remove the plugin from Settings. Disabling keeps preferences and links. Review the retention choice during removal. Erasing plugin data discards saved links and preferences. Orbit owns the conversations throughout.
+- To update, choose **Check for updates** and review **Update available** or supply a newer release URL. You can also disable or remove the plugin from Settings. Disabling keeps preferences and links. Review the retention choice during removal. Erasing plugin data discards saved links and preferences. Orbit owns the conversations throughout.
 
 The build pins the experimental Orbit 0.0.1 guest declarations in `sdk/orbit-projects-v0.0.1.d.ts` by SHA-256. The package step checks these bytes and the required grants before building. The archive includes the read profile. Orbit verifies the user’s approval of this exact profile before connecting. This version runs while a view is open. It has no background worker or initial-instruction access.

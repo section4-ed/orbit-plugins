@@ -5,8 +5,8 @@ import { publishLabels } from './labels'
 import { connectReader, type ProjectsApi } from './reader'
 import { createRecords } from './records'
 
-export async function createView(api: ProjectsApi, kind: 'tab' | 'action', signal: AbortSignal, fail: (message:string) => void) {
-  const revoke = () => fail('Linear access is unavailable.')
+export async function createView(api: ProjectsApi, kind: 'tab' | 'action', signal: AbortSignal, fail: (message:string, reason?:'revoked') => void) {
+  const revoke = () => fail('Linear access is unavailable.', 'revoked')
   const { connection, channel, reader } = await connectReader(api, revoke)
   signal.throwIfAborted()
   const sessionRef = kind === 'action' ? connection.sessionRef : undefined

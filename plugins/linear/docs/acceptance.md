@@ -4,6 +4,12 @@ For the current candidate use [repository verification](../../../README.md#verif
 The archive test executes the built view in Chromium against a synthetic bridge. It checks the waiting
 child and the issue, parent and comment reads leading to a reviewed context proposal.
 
+For first use, check the connection instructions with a denied bridge and the retry control with a
+transient failure. With a verified account and no pins or active links, check the workspace and account
+identifier, loading progress across pages, project count and **Browse your Linear projects**. Verify
+that clearing filters restores hidden results, selecting a project pins it, and a failed refresh keeps
+the last list. Check an empty workspace separately from a failed page.
+
 ## Historical upgrade pair
 
 For the separate historical comparison, put the original 1.0.0 and 1.1.0 archives under
