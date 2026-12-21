@@ -3,7 +3,7 @@ import { sameIdentity } from '../links/types'
 import type { ProjectsModel } from '../view/state'
 import type { Connection, ProjectsApi } from './reader'
 
-// Full local snapshots recover missed events, including while Projects is hidden.
+// Full local snapshots recover missed events, including while the Linear tab is hidden.
 // There is never more than one IPC request outstanding.
 export function watchCards(api: ProjectsApi, initial: Connection, model: ProjectsModel, revoke: () => void) {
   let timer: ReturnType<typeof setTimeout> | undefined

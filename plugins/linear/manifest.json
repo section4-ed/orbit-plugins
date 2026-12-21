@@ -6,7 +6,7 @@
   "view": "view.js",
   "grants": ["sessions.cardData", "sessions.interactive", "connectors.read:codex-reads"],
   "contributes": {
-    "tabs": [{ "id": "projects", "label": "Projects" }],
+    "tabs": [{ "id": "linear", "label": "Linear" }],
     "home.sessionActions": [{ "id": "link-to-linear", "label": "Link to Linear" }]
   }
 }

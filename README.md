@@ -4,7 +4,7 @@ We maintain each [Orbit](https://github.com/section4-ed/orbit) plugin in its own
 
 ## [Linear for Orbit](plugins/linear/)
 
-Follow Linear projects and issues in Orbit’s **Projects** tab, link sessions to issues from **Home**, and start a session with context from a ticket. Orbit lets you review the draft before sending.
+Follow Linear projects and issues in Orbit’s **Linear** tab, link sessions to issues from **Home**, and start a session with context from a ticket. Orbit lets you review the draft before sending.
 
 ![Linear for Orbit in dark mode, with issues and linked sessions grouped by project](plugins/linear/docs/projects-dark.png)
 
@@ -18,7 +18,7 @@ corepack pnpm@9.15.4 install --frozen-lockfile
 corepack pnpm@9.15.4 dev:preview
 ```
 
-Open [Projects](http://127.0.0.1:4173/) or [Home](http://127.0.0.1:4173/#home). The preview uses sample data and runs without credentials.
+Open [Linear](http://127.0.0.1:4173/) or [Home](http://127.0.0.1:4173/#home). The preview uses sample data and runs without credentials.
 
 See the [Linear guide](plugins/linear/README.md) for tests, packaging and permissions.
 

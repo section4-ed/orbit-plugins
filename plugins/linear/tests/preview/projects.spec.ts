@@ -107,7 +107,7 @@ test('issue, project and verified Linear actions show local sample destinations'
 })
 
 
-test('Home and Projects show the same session title first with separate primary and created chips', async ({ page }) => {
+test('Home and Linear show the same session title first with separate primary and created chips', async ({ page }) => {
   await page.goto('/')
   const project = page.getByRole('region', { name: report })
   const card = project.getByRole('article').filter({ hasText: 'Review endpoint changes' })
@@ -176,7 +176,7 @@ test('a save from before reset is discarded even when a new link has the same re
   await edit(page).click()
   await expect(page.getByRole('dialog').locator('.link-row')).toHaveText('Developer experience')
 
-  await other.evaluate(() => { window.location.hash = 'projects' })
+  await other.evaluate(() => { window.location.hash = 'linear' })
   await expect(other.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible()
   await other.getByRole('navigation').getByRole('button', { name: 'Home' }).click()
   await edit(other).click()

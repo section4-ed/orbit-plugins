@@ -15,7 +15,7 @@ import { previewStorage } from './storage'
 import type { SampleEvent } from './controls'
 import './shell.css'
 
-const initialPage = (): Page => window.location.hash === '#home' ? 'home' : 'projects'
+const initialPage = (): Page => window.location.hash === '#home' ? 'home' : 'linear'
 type Storage = ReturnType<typeof previewStorage>
 type Overlay = { kind: 'link' | 'rename', root: string }
 
@@ -197,7 +197,7 @@ function SampleScope({ readState, storage, page, navigate, record, onReadEvent }
       ? <main className="preview-page"><p role="alert">Linear access is unavailable.</p></main>
       : <>
         {destination ? <Conversation destination={destination} sessions={state.sessions} back={() => setDestination(null)}/>
-          : page === 'projects' ? <Projects model={model} edit={edit} lookup={lookup}/>
+          : page === 'linear' ? <Projects model={model} edit={edit} lookup={lookup}/>
           : <Home state={state} model={model} edit={edit} rename={root => setOverlay({ kind: 'rename', root })}/>}
         {overlay?.kind === 'link' && <LinkDialog key={overlay.root} root={overlay.root} model={model}
           lookupRevision={revision} close={close}/>}

@@ -44,7 +44,7 @@ it('opens cold Home without reading Linear and keeps the pending child conversat
   expect(reads.getSnapshot().counts.total).toBe(0)
   expect(record).toHaveBeenCalledWith(expect.objectContaining({ kind: 'conversation' }))
 
-  fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Linear' }))
   expect(await screen.findByRole('heading', { name: 'Reporting infrastructure' })).toBeVisible()
   expect(screen.getAllByRole('button', { name: /^Unpin/ })).toHaveLength(2)
   expect(screen.getByText('Auto', { exact: true })).toBeVisible()

@@ -24,7 +24,7 @@ Keep the existing Orbit installation available. Use the same packaged host binar
 | Checks | Required observation |
 | --- | --- |
 | githubInstall, pluginOnlyUpdate, layout | Settings accepts the GitHub release with the reviewed permissions. The upgrade changes the activity layout and only the plugin digest. |
-| navigation, waitingChildReturn, liveActivity | Both navigation layouts show one Projects tab after Home. With another app focused, working and waiting counts change once per family. Back restores focus and position after opening the waiting child. |
+| navigation, waitingChildReturn, liveActivity | Both navigation layouts show one Linear tab after Home. With another app focused, working and waiting counts change once per family. Back restores focus and position after opening the waiting child. |
 | liveReads, identitySwitch, lateDenial | Verify trusted Codex access, all seven operations, complete pagination, current account and user. Account changes and access loss remove stale data and late responses. |
 | cleanProfile, emptyStack, migration, homeReferences | Compare ordered pins, explicit empty stack, filters, folds, position, direct and related links, unlinks, launch origins and verified Home chips against the staged fixture. Require zero migration conflicts. |
 | reviewedLaunch, receiptRecovery, correction | Inspect both target types in Orbit's composer. A changed reference triggers another review. A lost reply recovers a single launch and preserves subsequent corrections. |

@@ -25,7 +25,7 @@ test('save project-only from cold Home by issue number, then unlink it explicitl
   await editor.getByRole('button',{name:'Save',exact:true}).click()
   await expect(card).toContainText('Reporting infrastructure')
   await expect(card).not.toContainText('ENG-10')
-  await page.getByRole('navigation').getByRole('button',{name:'Projects'}).click()
+  await page.getByRole('navigation').getByRole('button',{name:'Linear'}).click()
   const report=page.getByRole('region',{name:'Reporting infrastructure'})
   const direct=report.locator('article').filter({hasText:'Sketch dashboard rollout notes'})
   await expect(direct).toHaveCount(1)

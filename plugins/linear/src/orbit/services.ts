@@ -11,7 +11,7 @@ export async function createView(api: ProjectsApi, kind: 'tab' | 'action', signa
   signal.throwIfAborted()
   const sessionRef = kind === 'action' ? connection.sessionRef : undefined
   if (kind === 'action' && !sessionRef) throw new Error('Missing session.')
-  const records = createRecords(channel, connection, () => fail('Changes could not be saved. Reopen Projects to load the latest links.'))
+  const records = createRecords(channel, connection, () => fail('Changes could not be saved. Reopen the Linear tab to load the latest links.'))
   const model = createModel({
     reader, sessions: connection.sessions, ...records,
     async syncCards() { await cards.refresh() },

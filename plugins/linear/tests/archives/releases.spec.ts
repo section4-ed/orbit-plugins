@@ -14,7 +14,9 @@ for (const version of base ? ['1.0.0','1.1.0'] : [manifest.version]) {
   test('executes ' + version + ' under the guest CSP using only a synthetic Orbit bridge', async ({page}) => {
     const archive = base ? join(base, 'v' + version, 'orbit-plugin.zip') : 'dist/orbit-plugin.zip'
     const unzip = (name:string) => execFileSync('unzip',['-p',archive,name], {encoding:'utf8', maxBuffer:2097152})
-    expect(JSON.parse(unzip('manifest.json')).version).toBe(version)
+    const packaged = JSON.parse(unzip('manifest.json'))
+    expect(packaged.version).toBe(version)
+    if (!base) expect(packaged.contributes.tabs).toEqual(manifest.contributes.tabs)
     const code = unzip('view.js')
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))

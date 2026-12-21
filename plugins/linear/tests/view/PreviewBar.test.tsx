@@ -5,12 +5,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { PreviewBar } from '../../preview/PreviewBar'
 
 afterEach(cleanup)
-it('places Projects immediately after Home, exposes sample controls and uses the selected theme', () => {
+it('places Linear immediately after Home, exposes sample controls and uses the selected theme', () => {
   const navigate = vi.fn()
   const theme = vi.fn()
-  render(<PreviewBar account="Sample" page="projects" navigate={navigate} theme="dark" setTheme={theme} onEvent={vi.fn()} />)
+  render(<PreviewBar account="Sample" page="linear" navigate={navigate} theme="dark" setTheme={theme} onEvent={vi.fn()} />)
   const tabs = within(screen.getByRole('navigation')).getAllByRole('button')
-  expect(tabs.map(b => b.textContent)).toEqual(['Home', 'Projects'])
+  expect(tabs.map(b => b.textContent)).toEqual(['Home', 'Linear'])
   expect(tabs[1]).toHaveAttribute('aria-current','page')
   fireEvent.click(tabs[0]!)
   expect(navigate).toHaveBeenCalledWith('home')

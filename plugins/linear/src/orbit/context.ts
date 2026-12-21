@@ -33,7 +33,7 @@ export async function issueContext(reader: Reader, projectId: string, id: string
   const fields = [...issueFields, 'description', 'project', 'relations', 'attachments']
   const raw = await reader.read({operation:'get_issue', args:{id,fields}}, signal)
   const issue = parseExactIssueMatch(raw,id,reader.identity)
-  if (!issue || !isRecord(raw) || issue.projectId !== projectId) throw new Error('The issue moved or is unavailable. Refresh Projects.')
+  if (!issue || !isRecord(raw) || issue.projectId !== projectId) throw new Error('The issue moved or is unavailable. Refresh the Linear tab.')
   const title = issue.key + ' · ' + issue.title
   const lines = ['Linear issue', title, issue.status, issue.url, text(raw.project), bounded(parseDescription(raw),12000)]
   const visited = new Set([issue.id, issue.key])

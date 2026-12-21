@@ -3,7 +3,7 @@ import { Controls, type SampleEvent } from './controls'
 import './bar.css'
 import './controls.css'
 
-export type Page = 'home' | 'projects'
+export type Page = 'home' | 'linear'
 export type Theme = 'light' | 'dark'
 type BarProps = {
   account: string
@@ -22,8 +22,8 @@ export function PreviewBar({ account, page, theme, setTheme, navigate, onEvent }
       <nav aria-label="Orbit">
         <button type="button" aria-current={page === 'home' ? 'page' : undefined}
           onClick={() => navigate('home')}><House size={15} aria-hidden/>Home</button>
-        <button type="button" aria-current={page === 'projects' ? 'page' : undefined}
-          onClick={() => navigate('projects')}><FolderKanban size={15} aria-hidden/>Projects</button>
+        <button type="button" aria-current={page === 'linear' ? 'page' : undefined}
+          onClick={() => navigate('linear')}><FolderKanban size={15} aria-hidden/>Linear</button>
       </nav>
       <Controls account={account} onEvent={onEvent}/>
       <button type="button" className="theme-toggle" aria-label={'Use ' + next + ' theme'}

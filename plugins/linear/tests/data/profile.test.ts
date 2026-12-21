@@ -5,8 +5,9 @@ import { parseIdentity } from '../../src/data/parse'
 import { validateRequest } from '../../src/data/profile'
 import { issueId, missingUserId, projectId, workspace } from '../fixtures/pages'
 
-it('Projects declares exactly seven reads and rejects unverified identities', () => {
-  expect(manifest.contributes.tabs).toEqual([{ id: 'projects', label: 'Projects' }])
+it('Linear declares exactly seven reads and rejects unverified identities', () => {
+  expect(manifest.id).toBe('linear-for-orbit')
+  expect(manifest.contributes.tabs).toEqual([{ id: 'linear', label: 'Linear' }])
   expect(manifest.grants).toEqual(['sessions.cardData', 'sessions.interactive', 'connectors.read:codex-reads'])
   expect(manifest.contributes['home.sessionActions']).toEqual([{id:'link-to-linear', label:'Link to Linear'}])
   expect(manifest.orbitApi).toBe('0.0.1')
