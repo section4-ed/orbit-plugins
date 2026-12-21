@@ -7,7 +7,7 @@ import { reconcile } from '../../src/orbit/sync'
 
 const sessions = sampleSessions(identity)
 const family = sessions.families.find(item => item.origin)!
-const unlink = { primary:null, directProjectId:null, related:[], order:0, revision:2, source:'manual' }
+const unlink = { primary:null, directProjectId:null, related:[], order:0, revision:2, source:'manual' as const }
 const book = { identity, entries: { [family.root]: unlink } }
 const initial = { identity, sessions, book, revision:7 }
 

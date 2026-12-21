@@ -1,17 +1,21 @@
 # Linear plugin upgrade verification
 
-Build the first candidate from the TOOL-593 branch and the second from TOOL-596 using the [packaging steps](../README.md#build-the-orbit-plugin). Copy the archives into separate `v1.0.0` and `v1.1.0` directories under a disposable release directory. Keep the filename `orbit-plugin.zip` in each one.
+For the current candidate use [repository verification](../../../README.md#verify-a-plugin).
+The archive test executes the built view in Chromium against a synthetic bridge. It checks the waiting
+child and the issue, parent and comment reads leading to a reviewed context proposal.
 
-## Offline checks
+## Historical upgrade pair
+
+For the separate historical comparison, put the original 1.0.0 and 1.1.0 archives under
+`$RELEASES/v1.0.0/` and `$RELEASES/v1.1.0/`, each named `orbit-plugin.zip`. These predate the current
+composer contract. Do not relabel a current build to simulate the pair.
 
 ```sh
-corepack pnpm@9.15.4 typecheck
-corepack pnpm@9.15.4 test
-corepack pnpm@9.15.4 test:preview
-ORBIT_TEST_ARCHIVES="$RELEASES" corepack pnpm@9.15.4 exec playwright test --config playwright.archives.config.ts
+ORBIT_TEST_ARCHIVES="$RELEASES" corepack pnpm@9.15.4 test:archive
 ```
 
-The last command runs the exact archived scripts under the guest content security policy in Chromium. A simulated bridge supplies the waiting child, records composer requests and checks that the second release shows the active provider beside the status. These checks cover packaging and UI behavior. Public distribution, live reads, account controls and Send require the host checks below.
+The historical test checks the original composer request and the provider added beside the activity status.
+Public distribution, live reads, account controls and Send require the host checks below.
 
 ## Release gate
 

@@ -15,6 +15,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "dev:preview": "vite --config vite.preview.config.ts",
+    "test:archive": "playwright test --config playwright.archives.config.ts",
     "test:preview": "playwright test"
   },
   "devDependencies": {

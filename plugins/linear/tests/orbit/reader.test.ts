@@ -26,7 +26,7 @@ it('requires a verified account before reads and does not forward extra fields',
 
 it('leaves room on the bridge when a large stack revalidates', async () => {
   let count = 0, peak = 0
-  const call = vi.fn(async (method:string) => {
+  const call = vi.fn(async (method:string, _input?: unknown) => {
     if (method === 'connect') return {identity}
     peak = Math.max(peak, ++count)
     await Promise.resolve()

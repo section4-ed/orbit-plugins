@@ -9,7 +9,7 @@ it('Projects declares exactly seven reads and rejects unverified identities', ()
   expect(manifest.contributes.tabs).toEqual([{ id: 'projects', label: 'Projects' }])
   expect(manifest.grants).toEqual(['sessions.cardData', 'sessions.interactive', 'connectors.read:codex-reads'])
   expect(manifest.contributes['home.sessionActions']).toEqual([{id:'link-to-linear', label:'Link to Linear'}])
-  expect(manifest.orbitApi).toBe('^1.0.0')
+  expect(manifest.orbitApi).toBe('0.0.1')
   expect(manifest).not.toHaveProperty('optional')
   expect(profile.operations.map(op => op.name).sort()).toEqual([
     'get_issue', 'get_project', 'get_user', 'get_workspace', 'list_comments', 'list_issues', 'list_projects'

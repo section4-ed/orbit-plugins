@@ -1,4 +1,4 @@
-import type { ProjectsApi } from '../../sdk/orbit-projects-v1'
+import type { ProjectsApi } from '../../sdk/orbit-projects-v0.0.1'
 import { isUuid } from '../data/parse'
 import { validateRequest } from '../data/profile'
 import { LinearReadError, type Reader } from '../data/reader'
@@ -32,10 +32,10 @@ export async function connectReader(api: ProjectsApi, revoke: () => void) {
     if (denied) throw new LinearReadError('denied', 'Linear access is unavailable.')
   }
   const channel: ProjectsApi = {
-    async call(method, input) {
+    async call(...args) {
       check()
       try {
-        const result = await (input === undefined ? api.call(method) : api.call(method, input))
+        const result = await api.call(...args)
         check()
         return result
       } catch (error) {

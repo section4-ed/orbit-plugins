@@ -8,21 +8,25 @@ export function linkEntry(book: LinkBook, root: SessionRef): LinkEntry | undefin
   if (Object.hasOwn(book.entries, root)) return book.entries[root]
 }
 
-function validDestinations(primary: string | null, directProjectId: string | null): boolean {
-  return (primary === null || isUuid(primary)) && (directProjectId === null || isUuid(directProjectId))
-    && (primary === null || directProjectId === null)
+function destination(primary: string | null, directProjectId: string | null) {
+  if (primary !== null) {
+    if (directProjectId !== null || !isUuid(primary)) return null
+    return { primary: primary.toLowerCase(), directProjectId: null }
+  }
+  if (directProjectId !== null && !isUuid(directProjectId)) return null
+  return { primary: null, directProjectId: directProjectId?.toLowerCase() ?? null }
 }
 
 export function applyLinkEdit(book: LinkBook, edit: LinkEdit, order = 0): LinkBook | null {
   const { root, primary, directProjectId, related, expectedRevision } = edit
   const previous = linkEntry(book, root)
-  if (!root || (previous?.revision ?? 0) !== expectedRevision || !validDestinations(primary, directProjectId)
+  const target = destination(primary, directProjectId)
+  if (!root || (previous?.revision ?? 0) !== expectedRevision || !target
     || !related.every(isUuid) || (!primary && !directProjectId && related.length)) return null
 
-  const issueId = primary?.toLowerCase() ?? null
-  const relatedIds = [...new Set(related.map(id => id.toLowerCase()))].filter(id => id !== issueId)
+  const relatedIds = [...new Set(related.map(id => id.toLowerCase()))].filter(id => id !== target.primary)
   const entry: LinkEntry = {
-    primary: issueId, directProjectId: directProjectId?.toLowerCase() ?? null,
+    ...target,
     related: relatedIds, revision: expectedRevision + 1, source: 'manual', order: previous?.order || order,
   }
   return { ...book, entries: { ...book.entries, [root]: entry } }
@@ -39,9 +43,10 @@ export function withLaunchLinks(snapshot: Snapshot, book: LinkBook): LinkBook {
     const existing = entries.get(root)
     if (existing?.source === 'manual' || (existing?.source === 'launch' && existing.order <= origin.order)) continue
     const { primary, directProjectId, order } = origin
-    if (!validDestinations(primary, directProjectId) || (!primary && !directProjectId)) continue
+    const target = destination(primary, directProjectId)
+    if (!target || (!primary && !directProjectId)) continue
     entries.set(root, {
-      primary: primary?.toLowerCase() ?? null, directProjectId: directProjectId?.toLowerCase() ?? null,
+      ...target,
       order, source: 'launch', related: [], revision: existing ? existing.revision + 1 : 0,
     })
   }

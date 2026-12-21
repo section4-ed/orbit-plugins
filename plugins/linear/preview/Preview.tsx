@@ -35,6 +35,11 @@ function withLocalTitles(snapshot: Snapshot, storage: Storage): Snapshot {
   })) }
 }
 
+function linkSource(value: unknown): value is LinkEntry['source'] {
+  return value === 'manual' || value === 'launch' || value === 'title'
+    || value === 'branch' || value === 'worktree' || value === 'message'
+}
+
 function storedLinkBook(storage: Storage, seed: LinkBook): LinkBook {
   const saved = storage.read('links')
   if (!isRecord(saved) || !isRecord(saved.entries)) return seed
@@ -44,10 +49,11 @@ function storedLinkBook(storage: Storage, seed: LinkBook): LinkBook {
       || (entry.directProjectId !== null && !isUuid(entry.directProjectId))
       || (entry.primary && entry.directProjectId)
       || !Array.isArray(entry.related) || !entry.related.every(isUuid)
-      || typeof entry.source !== 'string' || typeof entry.order !== 'number' || !Number.isFinite(entry.order)
+      || !linkSource(entry.source) || typeof entry.order !== 'number' || !Number.isFinite(entry.order)
       || typeof entry.revision !== 'number' || !Number.isSafeInteger(entry.revision) || entry.revision < 0) continue
     const { primary, directProjectId, related, source, order, revision } = entry
-    entries.set(root, { primary, directProjectId, related, source, order, revision } satisfies LinkEntry)
+    const target = primary === null ? { primary, directProjectId } : { primary, directProjectId: null }
+    entries.set(root, { ...target, related, source, order, revision })
   }
   return { ...seed, entries: Object.fromEntries(entries) }
 }

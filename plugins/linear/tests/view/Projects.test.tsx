@@ -152,9 +152,9 @@ function mixedScope() {
       entries: {
         ...book.entries,
         [reporting]: { primary: foreignPrimary, directProjectId: null, related: [],
-          order: 0, source: 'manual', revision: 1 },
+          order: 0, source: 'manual' as const, revision: 1 },
         [developer]: { primary: null, directProjectId: pinB, related: [foreignRelated],
-          order: 0, source: 'manual', revision: 1 },
+          order: 0, source: 'manual' as const, revision: 1 },
       },
     },
   }

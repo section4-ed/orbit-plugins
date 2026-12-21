@@ -1,3 +1,4 @@
+import type { LinkEntry } from '../../sdk/orbit-projects-v0.0.1'
 import type { Identity, IssueMatch } from '../data/types'
 
 /** The provider's stable reference. Consumers never parse it. */
@@ -45,14 +46,7 @@ export type Family = {
 
 export type Snapshot = { revision: number; families: Family[]; identity?: Identity }
 
-export type LinkEntry = {
-  primary: string | null
-  directProjectId: string | null
-  related: string[]
-  source: string
-  order: number
-  revision: number
-}
+export type { LinkEntry }
 
 /** A scope-local book. A manual entry with both destinations null is an explicit unlink. */
 export type LinkBook = { entries: Record<SessionRef, LinkEntry>; identity?: Identity }

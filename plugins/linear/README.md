@@ -22,7 +22,21 @@ Open [Projects](http://127.0.0.1:4173/) or start directly at [Home](http://127.0
 
 The preview runs without Orbit, a provider process, credentials or a Linear service. It uses local storage and in-memory sample responses. An installed Orbit build and an isolated profile are still needed to verify SDK callbacks and navigation, migration from an older selection, live Codex reads and revocation, real launch and composer behavior, and activity while another desktop application has focus.
 
+## Follow the integration
+
+- [Entry and services](src/orbit/services.ts) bind a view to one verified identity. [The reader](src/orbit/reader.ts)
+  limits concurrency and invalidates late replies. [The profile](profiles/codex-reads.json) declares the
+  tool variants. [Validation](src/data/profile.ts) runs before a call.
+- [Records](src/orbit/records.ts) serialize saves and preserve revisions. [Labels](src/orbit/labels.ts)
+  publish verified Home references. [Launch](src/orbit/launch.ts) collects fresh evidence for Orbit's composer.
+- [The host contract](https://github.com/section4-ed/orbit/blob/main/docs/plugins.md) defines what an installed
+  plugin can do. [The sample reader](preview/reads.ts) is for offline development only.
+
 ## Run the checks
+
+Use [the repository verification command](../../README.md#verify-a-plugin) for a complete local check, including
+the built archive. See [upgrade verification](docs/acceptance.md) for the separate live checks.
+For individual checks inside this directory, run the following.
 
 ```sh
 corepack pnpm@9.15.4 typecheck
@@ -50,10 +64,10 @@ The packaging command rebuilds in production mode, embeds styles and license not
 
 ### Install and manage a published release
 
-A compatible Orbit host must support the Projects bridge in API 1.0. Tag each GitHub release `linear-for-orbit-v<version>` using the version in `manifest.json`. Attach `dist/orbit-plugin.zip` as `orbit-plugin.zip` with a GitHub SHA-256 digest. In **Settings → Plugins**, paste the exact release URL from [Section’s releases](https://github.com/section4-ed/orbit-plugins/releases), choose **Review with GitHub CLI** and review the source, version and permissions before installing.
+A compatible Orbit host must support the Projects bridge in experimental API `0.0.1`. The plugin pins that exact API while the contract can change before 1.0. Tag each GitHub release `linear-for-orbit-v<version>` using the version in `manifest.json`. Attach `dist/orbit-plugin.zip` as `orbit-plugin.zip` with a GitHub SHA-256 digest. In **Settings → Plugins**, paste the exact release URL from [Section’s releases](https://github.com/section4-ed/orbit-plugins/releases), choose **Review release** and review the source, version and permissions before installing.
 
 - Session card access covers displayed text, commands, paths and prompt-derived titles. Interactive access enables opening conversations and asking Orbit to prepare a draft. Orbit owns review and Send. Initial instructions and background execution are excluded.
 - Connect Linear through the existing Codex account. If permissions or identity cannot be verified, check the connection in Orbit before retrying. Opening Projects starts account-scoped reads. Opening **Link to Linear** requests choices for that conversation. **Sync now** refreshes the visible stack.
 - To update, choose **Update** and paste the newer release URL. You can also disable or remove the plugin from Settings. Disabling keeps preferences and links. Review the retention choice during removal. Erasing plugin data discards saved links and preferences. Orbit owns the conversations throughout.
 
-The build pins the portable Orbit 1.0 guest declarations in `sdk/orbit-projects-v1.d.ts` by SHA-256. The package step checks these bytes and the required grants before building. The archive includes the read profile. Orbit verifies the user’s approval of this exact profile before connecting. This version runs while a view is open. It has no background worker or initial-instruction access.
+The build pins the experimental Orbit 0.0.1 guest declarations in `sdk/orbit-projects-v0.0.1.d.ts` by SHA-256. The package step checks these bytes and the required grants before building. The archive includes the read profile. Orbit verifies the user’s approval of this exact profile before connecting. This version runs while a view is open. It has no background worker or initial-instruction access.
