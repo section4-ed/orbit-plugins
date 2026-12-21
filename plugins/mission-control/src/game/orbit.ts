@@ -15,8 +15,6 @@ const MINUTE_MS = 60_000
 export const DECAY_MS = CRASH_AFTER_MS
 /** How long a crash plays before the satellite lies wrecked on the core. */
 export const CRASH_MS = 2_400
-/** How long a collected satellite takes to fly in to you. */
-export const COLLECT_MS = 700
 
 /** The field's width and height, in field units. */
 export const FIELD_SIZE = 420
@@ -27,8 +25,7 @@ export const CORE_RADIUS = 26
 export const SATELLITE_RADIUS = 9
 /**
  * Altitude is health: the nearer you, the more a session needs you. Landed ones wait outermost; a working one flies at
- * HIGH_ORBIT while it is active and sinks toward LOW_ORBIT as it goes quiet; a struggling one sits at LOW_ORBIT; a
- * waiting one falls from HIGH_ORBIT to the core, so how near the core it is says how long it has left, for every wait.
+ * HIGH_ORBIT while it is active and sinks toward LOW_ORBIT as it goes quiet; a waiting one falls from HIGH_ORBIT to the core, so how near the core it is says how long it has left, for every wait.
  */
 export const HIGH_ORBIT = 160
 export const LOW_ORBIT = 76
@@ -39,15 +36,14 @@ export const LANDING_RADIUS = 194
 export const QUIET_AFTER_MS = 5 * MINUTE_MS
 /** Quiet this long, a working session has sunk as far as quiet takes it (QUIET_FLOOR); then its turn reads as stopped. */
 export const QUIET_LOW_MS = 30 * MINUTE_MS
-/** The health a quiet working session sinks to: well above a struggling one, which went wrong rather than went quiet. */
+/** The health a quiet working session sinks to. */
 const QUIET_FLOOR = 0.35
 
 /**
- * How healthy a satellite is at `now`, 1 (flying high) to 0 (struggling): a working one loses health evenly once it has
- * been quiet QUIET_AFTER_MS, down to QUIET_FLOOR at QUIET_LOW_MS; a struggling one has none; every other state is 1.
+ * How healthy a satellite is at `now`, 1 (flying high) toward 0 (LOW_ORBIT): a working one loses health evenly once it
+ * has been quiet QUIET_AFTER_MS, down to QUIET_FLOOR at QUIET_LOW_MS; every other state is 1.
  */
 export function health(s: Pick<Satellite, 'state' | 'since'>, now: number): number {
-  if (s.state === SatelliteState.Struggling) return 0
   if (s.state !== SatelliteState.Working) return 1
   const sinking = Math.min(1, Math.max(0, (timeInState(s, now) - QUIET_AFTER_MS) / (QUIET_LOW_MS - QUIET_AFTER_MS)))
   return 1 - sinking * (1 - QUIET_FLOOR)
@@ -75,14 +71,11 @@ export const decayRadius = (waitedMs: number): number => HIGH_ORBIT - (HIGH_ORBI
 /** When a needs-you satellite crashes (epoch ms): DECAY_MS after it started waiting. */
 export const crashAt = (s: Pick<Satellite, 'since'>): number => s.since + DECAY_MS
 
-/** What orbitPhase reads of a satellite: `dormant` as the model last judged it (absent reads as not yet). */
-// The wait rules live with scoring (score.ts), which reads them too.
-export { isDormant, isLiveWait }
 
 /**
  * What a satellite is doing at `now`, as the field draws it: a needs-you one is decaying until it crashes, crashing for
  * CRASH_MS, then crashed (a wreck on the core until you answers), and dormant once its wait is old enough to stop
- * counting (DORMANT_AFTER_MS): back at HIGH_ORBIT, still and faded. A struggling one is still at LOW_ORBIT.
+ * counting (DORMANT_AFTER_MS): back at HIGH_ORBIT, still and faded.
  */
 export enum OrbitPhase {
   Working = 'working',
@@ -91,14 +84,12 @@ export enum OrbitPhase {
   Crashed = 'crashed',
   Dormant = 'dormant',
   Landed = 'landed',
-  Struggling = 'struggling',
 }
 
 /** The phase of a satellite that is not waiting on you: its state, as a phase. */
 const SETTLED = {
   [SatelliteState.Working]: OrbitPhase.Working,
   [SatelliteState.Landed]: OrbitPhase.Landed,
-  [SatelliteState.Struggling]: OrbitPhase.Struggling,
 } as const
 
 export function orbitPhase(s: Phased, now: number): OrbitPhase {
@@ -110,10 +101,10 @@ export function orbitPhase(s: Phased, now: number): OrbitPhase {
 
 /**
  * The satellites that crashed between `from` (exclusive) and `to` (inclusive), so a caller stepping its clock forward
- * meets each crash once. A dormant one never crashes.
+ * meets each crash once.
  */
 export const crashedBetween = <S extends Phased>(sats: readonly S[], from: number, to: number): S[] =>
-  sats.filter((s) => s.state === SatelliteState.NeedsYou && !s.dormant && crashAt(s) > from && crashAt(s) <= to)
+  sats.filter((s) => s.state === SatelliteState.NeedsYou && crashAt(s) > from && crashAt(s) <= to)
 
 /**
  * The live waits in the order to answer them (Mission Control's comms queue): soonest to crash, so oldest, first. A
@@ -132,16 +123,6 @@ export const allClear = (before: readonly string[], after: readonly (Phased & { 
 /** How long a waiting satellite has left to be answered as a save (SAVE_WINDOW_MS from its start); 0 once it has none. */
 export const saveLeft = (s: Phased, now: number): number =>
   isLiveWait(s, now) ? Math.max(0, SAVE_WINDOW_MS - timeInState(s, now)) : 0
-
-/**
- * The waits in `before` that a later snapshot, `after`, shows ended inside the save window as of `at`: the session no
- * longer waiting, or off the field (idle after the answer). A card's wait start can move while it waits, so a new start
- * is not an answer. Scoring counts the same (score.ts); this is what the field shows.
- */
-export function savesBetween<S extends Phased & Pick<Satellite, 'key'>>(before: readonly S[], after: readonly Pick<Satellite, 'key' | 'state' | 'since'>[], at: number): S[] {
-  const waiting = new Set(after.filter((s) => s.state === SatelliteState.NeedsYou).map((s) => s.key))
-  return before.filter((s) => saveLeft(s, at) > 0 && !waiting.has(s.key))
-}
 
 /**
  * How long one lap takes for a working satellite, at any altitude: speed says nothing, so every one circles at the same
@@ -242,8 +223,7 @@ export interface PlaceClock {
 /**
  * Where a satellite is. Working ones lap at their health's altitude, all at one pace, sinking as they go quiet; a
  * needs-you one leaves its lap from where it was circling when it started waiting and spirals in from HIGH_ORBIT, then
- * rests where it hit the core; a dormant one sits still at HIGH_ORBIT at its own angle, out of the core's way; a
- * struggling one sits still at LOW_ORBIT; landed ones hold their landing slot. Laps and the spiral run on animation
+ * rests where it hit the core; a dormant one sits still at HIGH_ORBIT at its own angle, out of the core's way; landed ones hold their landing slot. Laps and the spiral run on animation
  * time, so with `t` held still the field stands still; the fall and the sinking run on real time, so decay and crashes
  * go on regardless.
  */
@@ -255,7 +235,7 @@ export function satellitePlace(s: Satellite, { now, t, landed, waitStart = s.sin
   if (phase === OrbitPhase.Landed) {
     radius = LANDING_RADIUS
     angle = landed.get(s.key) ?? startAngle(s.key)
-  } else if (phase === OrbitPhase.Dormant || phase === OrbitPhase.Struggling) {
+  } else if (phase === OrbitPhase.Dormant) {
     radius = altitude(health(s, now))
     angle = base
   } else if (phase === OrbitPhase.Working) {
@@ -301,7 +281,7 @@ export const transferMs = (move: Pick<TransferFrom, 'turn'>): number => TRANSFER
 
 /**
  * How fast a satellite turns where its own clocks put it, in radians per millisecond: a working one laps once per
- * ORBIT_PERIOD, a falling one at Kepler's pace for its radius (spiralAngle's), and one parked (landed, dormant, struggling,
+ * ORBIT_PERIOD, a falling one at Kepler's pace for its radius (spiralAngle's), and one parked (landed, dormant,
  * crashed) not at all.
  */
 export function spinOf(place: Pick<SatellitePlace, 'phase' | 'radius'>): number {

@@ -1,3 +1,4 @@
+import { isRecord } from './guards'
 import { DEFAULT_GOAL, type DayLedger } from './score'
 import { DEFAULT_VOLUME } from './sound'
 
@@ -16,7 +17,6 @@ export interface Preferences {
 
 export const DEFAULT_PREFERENCES: Preferences = { v: 1, sound: { on: false, volume: DEFAULT_VOLUME }, goal: DEFAULT_GOAL, best: 0, ledger: null }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 function ledgerOf(v: unknown): DayLedger | null {

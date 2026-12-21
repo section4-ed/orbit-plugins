@@ -9,7 +9,7 @@ const clean = (usd: number) => ({ usd, partial: false })
 describe('FuelLog', () => {
   it('has no burn until FUEL_MIN_SPAN_MS of samples, then dollars an hour over the window', () => {
     const log = new FuelLog()
-    expect(log.record('a', clean(1), true, at(0))).toEqual({ usd: 1, partial: false, usdPerHour: null, runaway: false })
+    expect(log.record('a', clean(1), true, at(0))).toEqual({ usdPerHour: null, runaway: false })
     expect(log.record('a', clean(1.5), true, at(FUEL_MIN_SPAN_MS / MINUTE_MS - 1)).usdPerHour).toBeNull()
     // $1 over 10 minutes is $6 an hour.
     expect(log.record('a', clean(2), true, at(10)).usdPerHour).toBeCloseTo(6)
@@ -23,10 +23,17 @@ describe('FuelLog', () => {
     expect(log.record('a', clean(11), true, at(10 + FUEL_WINDOW_MS / MINUTE_MS)).usdPerHour).toBeCloseTo(4)
   })
 
+  it('measures a cost that held still from the window’s start, not from when it last changed', () => {
+    const log = new FuelLog()
+    for (let m = 0; m <= 20; m++) log.record('a', clean(0), true, at(m))
+    // Flat at $0 until minute 25: $1 over the window from minute 10 is $4 an hour.
+    expect(log.record('a', clean(1), true, at(25)).usdPerHour).toBeCloseTo(4)
+  })
+
   it('never samples a partial cost, and starts over when a cost falls', () => {
     const log = new FuelLog()
     log.record('a', clean(5), true, at(0))
-    expect(log.record('a', { usd: 50, partial: true }, true, at(6))).toMatchObject({ usd: 50, partial: true, usdPerHour: null })
+    expect(log.record('a', { usd: 50, partial: true }, true, at(6))).toMatchObject({ usdPerHour: null })
     expect(log.record('a', clean(6), true, at(10)).usdPerHour).toBeCloseTo(6)
     expect(log.record('a', clean(1), true, at(12)).usdPerHour).toBeNull()
   })

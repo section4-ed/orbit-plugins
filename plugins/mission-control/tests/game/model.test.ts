@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { satelliteOf, satellitesOf } from '../../src/game/model'
-import { DORMANT_AFTER_MS } from '../../src/game/score'
 import { MoonKind, SatelliteState } from '../../src/game/types'
 
 const NOW = Date.parse('2026-12-21T15:00:00Z')
@@ -26,10 +25,11 @@ describe('satelliteOf', () => {
     expect(satelliteOf(family('earlier'), NOW)).toBeNull()
   })
 
-  it('opens a wait at the member that asks, and reads why, the step, cost and its first title line', () => {
+  it('opens at Orbit’s open target, and reads why, the step, cost and its first title line', () => {
     const s = satelliteOf(
       family('waiting', {
         members: [member('r', 'working', { title: 'Fix the build\nand more' }), member('side', 'waiting')],
+        openTarget: 'side',
         waitingLabel: 'Approval',
         cost: { usd: 2.5, partial: true },
       }),
@@ -58,8 +58,8 @@ describe('satelliteOf', () => {
     ])
   })
 
-  it('marks an old wait dormant', () => {
-    expect(satelliteOf(family('waiting', { activeAt: NOW - DORMANT_AFTER_MS }), NOW)?.dormant).toBe(true)
+  it('opens at the root when Orbit names no open target', () => {
+    expect(satelliteOf(family('working', { openTarget: undefined }), NOW)?.ref).toBe('r')
   })
 
   it('leaves out what does not fit: no root, no members, a cost that is not a number', () => {

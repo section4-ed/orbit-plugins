@@ -1,7 +1,7 @@
 import { SatelliteState, type Satellite } from './types'
 
 /**
- * Mission Control's scoring, as Orbit's Game tab scores it, for the time this tab watched the field:
+ * Mission Control's scoring, for the time this tab watched the field:
  *
  * - Points: agent-minutes times the concurrency multiplier, 1 + MULTIPLIER_STEP per session working beyond the first,
  *   capped at MULTIPLIER_CAP.
@@ -42,18 +42,27 @@ export const crashed = (waitMs: number): boolean => waitMs >= CRASH_AFTER_MS && 
 /** Whether a wait of `waitMs` has gone dormant. */
 export const dormant = (waitMs: number): boolean => waitMs >= DORMANT_AFTER_MS
 
-export type Phased = Pick<Satellite, 'state' | 'since'> & { dormant?: boolean }
+export type Phased = Pick<Satellite, 'state' | 'since'>
 
-/** Whether a needs-you satellite has gone dormant at `now`: the model said so, or its wait has since reached DORMANT_AFTER_MS. */
-export const isDormant = (s: Phased, now: number): boolean => s.state === SatelliteState.NeedsYou && (s.dormant === true || dormant(Math.max(0, now - s.since)))
+/** Whether a needs-you satellite's wait has reached DORMANT_AFTER_MS at `now`. */
+export const isDormant = (s: Phased, now: number): boolean => s.state === SatelliteState.NeedsYou && dormant(Math.max(0, now - s.since))
 
 /** Whether a satellite is waiting on you and still counts: needs-you and not dormant. */
 export const isLiveWait = (s: Phased, now: number): boolean => s.state === SatelliteState.NeedsYou && !isDormant(s, now)
 
-/** How many satellites work now, and whether a live wait has crashed: what the multiplier reads. */
-export function liveMultiplier(sats: readonly Satellite[], now: number): number {
+/** The field at `now` as scoring reads it: the live waits, how many sessions work, whether a live wait has crashed, and the multiplier that makes. */
+export interface FieldStatus<S extends Phased = Phased> {
+  live: S[]
+  working: number
+  crashed: boolean
+  multiplier: number
+}
+
+export function fieldStatus<S extends Phased>(sats: readonly S[], now: number): FieldStatus<S> {
+  const live = sats.filter((s) => isLiveWait(s, now))
   const working = sats.filter((s) => s.state === SatelliteState.Working).length
-  return multiplier(working, sats.some((s) => isLiveWait(s, now) && crashed(now - s.since)))
+  const anyCrash = live.some((s) => crashed(now - s.since))
+  return { live, working, crashed: anyCrash, multiplier: multiplier(working, anyCrash) }
 }
 
 /** One session's wait on you, as far as the tab has watched it. */
@@ -85,6 +94,19 @@ export const dayPoints = (ledger: Pick<DayLedger, 'played' | 'saves'>): number =
 
 export const freshDay = (now: number): DayLedger => ({ day: localDay(now), played: 0, saves: 0, waits: [], last: now })
 
+/** The ledger `step` builds on at `now`: `ledger` while it is still today, else a fresh day. */
+export const dayAt = (ledger: DayLedger, now: number): DayLedger => (ledger.day === localDay(now) && now >= ledger.last ? ledger : freshDay(now))
+
+/**
+ * The waits under way at `day`'s last look that `sats` at `now` show answered in time: saves. A wait ends when its
+ * session stops waiting: back at work, landed, or off the field (idle after the answer). A card's wait start is its
+ * newest activity, which can move while it still waits, so a session still waiting has not ended one.
+ */
+export function savedBetween(day: DayLedger, sats: readonly (Phased & { key: string })[], now: number): Wait[] {
+  const waitingNow = new Set(sats.filter((s) => s.state === SatelliteState.NeedsYou).map((s) => s.key))
+  return day.waits.filter((w) => !waitingNow.has(w.key) && now - w.since <= SAVE_WINDOW_MS)
+}
+
 /**
  * The ledger after one more look at the field at `now`. A new local day starts a fresh ledger (the caller keeps the
  * best). Between the last look and this one, if they are close enough to count as watched (WATCH_GAP_MS), each working
@@ -92,24 +114,18 @@ export const freshDay = (now: number): DayLedger => ({ day: localDay(now), playe
  * live wait costs its minutes past the grace. Played points never go below zero. A wait seen at the last look whose
  * session no longer waits has ended: within SAVE_WINDOW_MS of its start, it is a save.
  */
-export function step(ledger: DayLedger, sats: readonly Satellite[], now: number): DayLedger {
-  const day = ledger.day === localDay(now) && now >= ledger.last ? ledger : freshDay(now)
+export function step(ledger: DayLedger, sats: readonly (Phased & { key: string })[], now: number): DayLedger {
+  const day = dayAt(ledger, now)
   const watched = now - day.last <= WATCH_GAP_MS ? now - day.last : 0
-  const live = sats.filter((s) => isLiveWait(s, now))
+  const { live, working, multiplier: times } = fieldStatus(sats, now)
   let played = day.played
   if (watched > 0) {
-    const working = sats.filter((s) => s.state === SatelliteState.Working).length
-    const anyCrash = live.some((s) => crashed(now - s.since))
-    played += (watched / MINUTE_MS) * working * multiplier(working, anyCrash)
+    played += (watched / MINUTE_MS) * working * times
     for (const s of live) {
       const billedFrom = Math.max(day.last, s.since + WAIT_GRACE_MS)
       if (now > billedFrom) played -= ((now - billedFrom) / MINUTE_MS) * WAIT_COST_PER_MINUTE
     }
   }
-  // A wait ends when its session stops waiting: back at work, landed, or off the field (idle after the answer). A card's
-  // wait start is its newest activity, which can move while it still waits, so a session still waiting has not ended one.
-  const waitingNow = new Set(sats.filter((s) => s.state === SatelliteState.NeedsYou).map((s) => s.key))
-  const ended = day.waits.filter((w) => !waitingNow.has(w.key))
-  const saves = day.saves + ended.filter((w) => now - w.since <= SAVE_WINDOW_MS).length
+  const saves = day.saves + savedBetween(day, sats, now).length
   return { day: day.day, played: Math.max(0, played), saves, waits: live.map((s) => ({ key: s.key, since: s.since })), last: now }
 }

@@ -10,7 +10,7 @@ import styles from './LeaderLine.module.css'
  * its rows changing), not each frame.
  */
 
-/** A box in the stage's pixels, by its edges (sceneNav.ts has boxes by corner and size). */
+/** A box in the stage's pixels, by its edges. */
 export interface Edges {
   left: number
   top: number
@@ -50,7 +50,7 @@ const RIM_GAP = 5
 /** Whether a row shows in the list, at least in part. */
 const shows = (row: Edges, list: Edges): boolean => row.bottom > list.top && row.top < list.bottom
 
-/** The phases the idle line may point at: the moving ones (working its lap, falling, crashing) and crashed ones, which need you. Landed, dormant and struggling ones never take it. */
+/** The phases the idle line may point at: the moving ones (working its lap, falling, crashing) and crashed ones, which need you. Landed and dormant ones never take it. */
 const POINTABLE: ReadonlySet<OrbitPhase> = new Set([OrbitPhase.Working, OrbitPhase.Decaying, OrbitPhase.Crashing, OrbitPhase.Crashed])
 
 /** How much nearer (field units) another satellite must be before the idle line leaves the one it points at, so two side by side never make it flicker. */
@@ -66,7 +66,7 @@ function distanceToList(place: SatellitePlace, { field, list }: Pick<LeaderLayou
 /**
  * The satellite the line points at while no row is hovered or focused: of the moving and crashed ones whose rows show in
  * the list, the one drawn nearest the list's box (so both ends of the line are always in view). It changes as they move, once another is SWITCH_MARGIN nearer than the one it points at (`current`);
- * a landed, dormant or struggling one never takes it (landed ones sit on the outer ring, so one would often hold it).
+ * a landed or dormant one never takes it (landed ones sit on the outer ring, so one would often hold it).
  */
 export function nearestToList(places: ReadonlyMap<string, SatellitePlace>, layout: Pick<LeaderLayout, 'field' | 'list' | 'rows'>, current: string | null = null): string | null {
   const candidate = (key: string, place: SatellitePlace): boolean => {

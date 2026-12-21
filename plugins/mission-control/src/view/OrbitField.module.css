@@ -29,7 +29,7 @@
   stroke-width: 1;
 }
 
-/* Where landed satellites wait to be collected. */
+/* Where landed satellites wait to be opened. */
 .landing {
   fill: none;
   stroke: var(--status-recent);
@@ -39,7 +39,7 @@
   opacity: 0.6;
 }
 
-/* The health band between struggling and healthy, faint, and the words at its edges. */
+/* The health band between quiet and healthy, faint, and the words at its edges. */
 .band {
   fill: none;
   stroke: var(--status-working);
@@ -79,10 +79,6 @@
 
 .trail[data-phase='landed'] {
   stroke: var(--status-recent);
-}
-
-.trail[data-phase='struggling'] {
-  stroke: var(--fg-system-destructive);
 }
 
 .trail[data-phase='dormant'] {
@@ -151,17 +147,7 @@
   transform-origin: center;
 }
 
-.coreLabel {
-  fill: var(--bg-base);
-  font-family: var(--type-body-xs-font-family);
-  font-size: var(--type-body-xs-size);
-  font-weight: 600;
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
-}
-
-/* The core takes the hit of a crash, and swallows a collected satellite with a pulse in its color. */
+/* The core takes the hit of a crash, with a pulse. */
 .coreHit .core {
   animation: coreHit 600ms ease-out;
 }
@@ -171,22 +157,8 @@
   stroke-width: 3;
   transform-box: fill-box;
   transform-origin: center;
-  animation: pulse var(--collect-ms) ease-out forwards;
-}
-
-.pulse[data-kind='collect'] {
-  stroke: var(--status-recent);
-}
-
-.pulse[data-kind='clear'] {
-  stroke: var(--fg-system-success);
-  stroke-width: 4;
-  animation: clearPulse 900ms ease-out forwards;
-}
-
-.pulse[data-kind='crash'] {
   stroke: var(--fg-system-destructive);
-  animation-duration: 900ms;
+  animation: pulse 900ms ease-out forwards;
 }
 
 /* A satellite: a disc in its state's hue with the board's icon for that state, centred on its place (--x, --y in
@@ -255,12 +227,6 @@
   height: 8px;
 }
 
-/* Its last turn went wrong: still at the bottom of the band, in the destructive hue, without the crash's alarm. */
-.satellite[data-phase='struggling'] {
-  --hue: var(--fg-system-destructive);
-  box-shadow: none;
-}
-
 .satellite[data-phase='decaying'] {
   --hue: var(--status-needs-you);
   animation: urgent 1.4s ease-in-out infinite;
@@ -327,15 +293,6 @@
     0 0 0 2px color-mix(in srgb, var(--fg-system-success) 35%, transparent);
 }
 
-/* The satellite the inspector shows, or the landing the review card is about: ringed and still. */
-.satellite[data-selected] {
-  animation: none;
-  scale: 1.2;
-  outline: var(--border-width-thick) solid var(--hue);
-  outline-offset: 3px;
-  z-index: 1;
-}
-
 /* A runaway (Fuel.runaway): working and burning fast, so a hot orange flare flickers round it (its opacity only, so
    the compositor runs it with no repaint). Still, without motion. */
 .satellite[data-runaway] {
@@ -364,29 +321,6 @@
 /* Working only through background jobs: quieter, as the board's still hourglass is. */
 .satellite[data-background] {
   opacity: 0.7;
-}
-
-/* A collected satellite flying in to you (from --x, --y), shrinking as it goes. */
-.ghost {
-  composes: satellite;
-  --hue: var(--status-recent);
-  pointer-events: none;
-  animation: collect var(--collect-ms) cubic-bezier(0.5, 0, 0.75, 0) forwards;
-}
-
-/* An answered satellite's one flash: a ring in the working hue that opens out from it and fades. */
-.flash {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: calc(var(--size) * 1cqw);
-  height: calc(var(--size) * 1cqw);
-  border: var(--border-width-thick) solid var(--status-working);
-  border-radius: var(--border-radius-rounded);
-  background: color-mix(in srgb, var(--status-working) 25%, transparent);
-  pointer-events: none;
-  translate: calc(var(--x) * 1cqw - 50%) calc(var(--y) * 1cqw - 50%);
-  animation: flash 900ms ease-out forwards;
 }
 
 /* A crash's burst where the satellite hit. */
@@ -449,17 +383,6 @@
   }
 }
 
-@keyframes collect {
-  from {
-    translate: var(--at);
-  }
-  to {
-    translate: calc(50cqw - 50%) calc(50cqw - 50%);
-    scale: 0.2;
-    opacity: 0;
-  }
-}
-
 @keyframes burst {
   from {
     scale: 0.3;
@@ -478,42 +401,6 @@
   }
   to {
     scale: 2.2;
-    opacity: 0;
-  }
-}
-
-@keyframes clearPulse {
-  from {
-    scale: 1;
-    opacity: 1;
-  }
-  to {
-    scale: 4;
-    opacity: 0;
-  }
-}
-
-/* All clear's wave: a working satellite hops off its ring and back. */
-.satellite[data-wave] {
-  animation: wave 700ms ease-in-out;
-}
-
-@keyframes wave {
-  40% {
-    top: calc(var(--size) * -0.9cqw);
-  }
-  70% {
-    top: calc(var(--size) * 0.15cqw);
-  }
-}
-
-@keyframes flash {
-  from {
-    scale: 1;
-    opacity: 0.9;
-  }
-  to {
-    scale: 2.6;
     opacity: 0;
   }
 }
@@ -542,8 +429,7 @@
 @media (prefers-reduced-motion: reduce) {
   .satellite,
   .halo,
-  .savePop,
-  .flash {
+  .savePop {
     animation: none;
     transition: none;
   }
@@ -579,24 +465,3 @@
   white-space: nowrap;
 }
 
-.tally {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--padding-lg);
-}
-
-.count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--gap-md);
-}
-
-/* Read, not drawn: the field's heading (focus lands on it after a collect) and its tally. */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

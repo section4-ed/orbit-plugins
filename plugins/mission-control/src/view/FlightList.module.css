@@ -1,7 +1,13 @@
-/* The flight list: every satellite on the field as a row, most urgent first, a wait's question open under its row. Its
-   panel, head and rows are ListPanel's; it fills the height it is given, its rows scrolling under its head. */
+/* The flight list: every satellite on the field as a row, most urgent first, a wait's question open under its row. It
+   fills the height it is given, its rows scrolling under its head. */
 .panel {
-  composes: pad from './ListPanel.module.css';
+  display: flex;
+  flex-direction: column;
+  gap: var(--padding-lg);
+  padding: var(--padding-lg);
+  border: var(--border-width-thin) solid var(--border-disabled);
+  border-radius: var(--border-radius-md);
+  min-width: 0;
   height: 100%;
   min-height: 0;
   padding-right: var(--padding-sm);
@@ -17,7 +23,9 @@
 }
 
 .head {
-  composes: head from './ListPanel.module.css';
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-lg);
   flex-wrap: wrap;
   row-gap: var(--gap-sm);
 }
@@ -27,7 +35,11 @@
 }
 
 .rows {
-  composes: rows from './ListPanel.module.css';
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .row {
@@ -63,9 +75,6 @@
 
 .row[data-phase='crashing'] .icon,
 .row[data-phase='crashed'] .icon,
-.row[data-phase='struggling'] .icon {
-  color: var(--fg-system-destructive);
-}
 
 .row[data-phase='landed'] .icon {
   color: var(--status-recent);
@@ -76,19 +85,35 @@
 }
 
 .body {
-  composes: body from './ListPanel.module.css';
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  min-width: 0;
 }
 
 .link {
-  composes: link from './ListPanel.module.css';
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .title {
-  composes: title from './ListPanel.module.css';
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .meta {
-  composes: meta from './ListPanel.module.css';
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-sm);
 }
 
 /* The provider's mark, level with the first line of the words beside it. */
@@ -126,4 +151,14 @@
   border: var(--border-width-thin) solid var(--border-disabled);
   border-radius: var(--border-radius-2xs);
   color: var(--fg-secondary);
+}
+
+.link:hover .title {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-input-controls-primary-focus);
+  outline-offset: var(--border-width-thick);
+  border-radius: var(--border-radius-2xs);
 }

@@ -1,6 +1,6 @@
 import { Fuel, Target, Trophy } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { formatUsd, plural } from '../game/format'
+import { formatBurn, plural } from '../game/format'
 import styles from './Hud.module.css'
 
 /** What the HUD reads: today's points against the best day and the goal, the multiplier, and what the field burns. */
@@ -38,9 +38,6 @@ export const formatMultiplier = (m: number): string => `x${m.toFixed(1)}`
 
 /** How far today's points are toward the goal, 0 to 1 (full at or past it). */
 export const goalProgress = (points: number, goal: number): number => (goal <= 0 ? 1 : Math.min(1, Math.max(0, points / goal)))
-
-/** Dollars an hour as the fuel readout says it: "$12/h". */
-export const formatBurn = (usdPerHour: number): string => `${formatUsd(usdPerHour)}/h`
 
 /** A readout's label: a small icon and its name. */
 function Label({ icon, children }: { icon: ReactNode; children: string }) {

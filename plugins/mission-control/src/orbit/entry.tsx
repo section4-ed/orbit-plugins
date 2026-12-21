@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { Connection, ProjectsApi } from '../../sdk/orbit-projects-v0.0.2'
 import { satellitesOf } from '../game/model'
-import { orbitPhase } from '../game/orbit'
 import { parsePreferences, type Preferences } from '../game/preferences'
 import type { Satellite } from '../game/types'
-import { stateLine } from '../view/FlightList'
+import { ActionView } from '../view/ActionView'
 import { MissionControl } from '../view/MissionControl'
-import { moonWords } from '../view/OrbitField'
+import { isAccessEnded } from './access'
 import { watchCards } from './cards'
 import { createRecords, type Records } from './records'
 import '../view/tokens.css'
@@ -57,7 +56,7 @@ async function openSession(session: Session, s: Satellite): Promise<void> {
 
 export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'action' }) {
   const [session, setSession] = useState<Session>()
-  const [snapshot, setSnapshot] = useState<unknown>()
+  const [satellites, setSatellites] = useState<Satellite[]>([])
   const [error, setError] = useState<Failure>()
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -71,6 +70,8 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
       setError({ message, reason })
     }
     const revoke = () => fail('Orbit ended Mission Control’s access.', 'revoked')
+    // Each snapshot is parsed once, as it arrives.
+    const receive = (snapshot: unknown) => setSatellites(satellitesOf(snapshot, Date.now())?.satellites ?? [])
     api.call('connect').then(
       (answer) => {
         if (stopped) return
@@ -80,7 +81,7 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
           return
         }
         const records = createRecords(api, connection, () => fail('Mission Control couldn’t save today’s points. Reopen the tab to carry on.', 'connection'))
-        const stopCards = watchCards(api, connection.identity, connection.sessions?.revision ?? -1, setSnapshot, revoke)
+        const stopCards = watchCards(api, connection.identity, connection.sessions?.revision ?? -1, receive, revoke)
         const flush = () => void records.flush()
         const onHide = () => document.hidden && flush()
         document.addEventListener('visibilitychange', onHide)
@@ -91,12 +92,12 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
           document.removeEventListener('visibilitychange', onHide)
           window.removeEventListener('pagehide', flush)
         }
-        setSnapshot(connection.sessions)
+        receive(connection.sessions)
         setSession({ api, records, preferences: parsePreferences(connection.preferences), sessionRef: connection.sessionRef })
       },
       (e: unknown) => {
         const reason = String(e)
-        if (/\b(?:denied|revoked|accountChanged)\b/i.test(reason)) fail('Orbit couldn’t verify Mission Control’s access.', 'revoked')
+        if (isAccessEnded(reason)) fail('Orbit couldn’t verify Mission Control’s access.', 'revoked')
         else if (/\bcancelled\b/i.test(reason)) fail('Connection selection was cancelled.', 'connection')
         else if (/\bunavailable\b/i.test(reason)) fail('Orbit couldn’t find an available Linear connection.', 'connection')
         else fail('Orbit couldn’t connect Mission Control.', 'connection')
@@ -135,8 +136,10 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
         Connecting…
       </main>
     )
-  const satellites = satellitesOf(snapshot, Date.now())?.satellites ?? []
-  if (kind === 'action') return <ActionView session={session} satellites={satellites} />
+  if (kind === 'action') {
+    const satellite = satellites.find((s) => s.key === session.sessionRef)
+    return <ActionView satellite={satellite} onOpen={(s) => openSession(session, s)} onClose={() => session.api.call('close').then(() => {})} />
+  }
   return (
     <MissionControl
       satellites={satellites}
@@ -144,42 +147,5 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
       onPreferences={(p) => session.records.write(p)}
       onOpen={(s) => openSession(session, s)}
     />
-  )
-}
-
-/** Home's Show in Mission Control: the session as Mission Control sees it, with Open and Close. */
-function ActionView({ session, satellites }: { session: Session; satellites: Satellite[] }) {
-  const s = satellites.find((o) => o.key === session.sessionRef)
-  const [error, setError] = useState<string | null>(null)
-  const close = () => void session.api.call('close').catch(() => setError('Couldn’t return to Home.'))
-  const now = Date.now()
-  return (
-    <main className="notice action">
-      {s ? (
-        <>
-          <h1 className="title-sm">{s.title}</h1>
-          <p className="body-sm secondary">{stateLine(s, orbitPhase(s, now), now)}</p>
-          {s.moons.length > 0 && <p className="body-sm secondary">{moonWords(s.moons)}</p>}
-          {s.step && <p className="body-xs tertiary">{s.step}</p>}
-        </>
-      ) : (
-        <p className="body-sm">This session isn’t in flight: it is not working, waiting on you or holding new output.</p>
-      )}
-      {error && (
-        <p role="alert" className="body-sm destructive">
-          {error}
-        </p>
-      )}
-      <div className="notice-actions">
-        {s && (
-          <button type="button" className="notice-button" onClick={() => openSession(session, s).catch((e: Error) => setError(e.message))}>
-            Open session
-          </button>
-        )}
-        <button type="button" className="notice-button" onClick={close}>
-          Close
-        </button>
-      </div>
-    </main>
   )
 }

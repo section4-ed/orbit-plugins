@@ -1,6 +1,5 @@
-import { CircleDot, CircleX, Flame, Hourglass, LoaderCircle, Moon, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Hourglass } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { formatTime, plural } from '../game/format'
 import {
   CENTRE,
   CORE_RADIUS,
@@ -14,7 +13,6 @@ import {
   SATELLITE_RADIUS,
   crashedBetween,
   decayFraction,
-  isLiveWait,
   landedAngles,
   moonOverflow,
   moonPlaces,
@@ -23,7 +21,6 @@ import {
   quietFor,
   saveLeft,
   satellitePlace,
-  savesBetween,
   spinNow,
   timeInState,
   transferLead,
@@ -31,9 +28,11 @@ import {
   type SatellitePlace,
   type TransferFrom,
 } from '../game/orbit'
-import { localDay, SAVE_POINTS, SAVE_WINDOW_MS } from '../game/score'
-import { MoonKind, SatelliteState, type Moon as SatelliteMoon, type Satellite } from '../game/types'
+import { isLiveWait, SAVE_POINTS, SAVE_WINDOW_MS } from '../game/score'
+import { MoonKind, SatelliteState, type Satellite } from '../game/types'
 import { HostMark, hostColor } from './brands'
+import { PHASE_ICON, phaseWords } from './describe'
+import { useDocumentVisible, useReducedMotion } from './hooks'
 import styles from './OrbitField.module.css'
 
 export interface OrbitFieldProps {
@@ -41,11 +40,19 @@ export interface OrbitFieldProps {
   /** A satellite was clicked: its session opens. */
   onOpen(satellite: Satellite): void
   /** What sits on the planet, over the core (HTML, centred). */
-  core?: ReactNode
+  core: ReactNode
+  /** The waits the score's last tick counted as saves, as the field last showed them: each pops "+5 save" where it was. */
+  saved?: SaveEvent | null
   /** A satellite pointed at from outside the field (the list's hovered or focused row): drawn highlighted. */
   pointedKey?: string | null
   /** Each drawn frame: where every satellite was drawn, and the field's element (FIELD_SIZE units wide). Must stay cheap. */
   onFrame?(frame: FieldFrame): void
+}
+
+/** The saves one score tick counted, and when. */
+export interface SaveEvent {
+  satellites: readonly Satellite[]
+  at: number
 }
 
 /** One drawn frame of the field: each satellite's place by key, in field units, and the element they are drawn in. */
@@ -95,86 +102,6 @@ function useFieldClock(mode: ClockMode): { now: number; t: number; from: number 
   return clock
 }
 
-const reducedMotionQuery = () => (typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null)
-
-/** Whether the system asks for reduced motion, following it as it changes. */
-export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => reducedMotionQuery()?.matches ?? false)
-  useEffect(() => {
-    const media = reducedMotionQuery()
-    if (!media) return
-    const update = () => setReduced(media.matches)
-    media.addEventListener('change', update)
-    return () => media.removeEventListener('change', update)
-  }, [])
-  return reduced
-}
-
-/** Whether the view is showing (Orbit's window not hidden, and this tab the one in front). */
-export function useDocumentVisible(): boolean {
-  const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden')
-  useEffect(() => {
-    const update = () => setVisible(document.visibilityState !== 'hidden')
-    document.addEventListener('visibilitychange', update)
-    return () => document.removeEventListener('visibilitychange', update)
-  }, [])
-  return visible
-}
-
-/** Each phase's shape, after Orbit's board: the shape carries the state, the hue backs it up. */
-export const PHASE_ICON: Record<OrbitPhase, LucideIcon> = {
-  working: LoaderCircle,
-  decaying: TriangleAlert,
-  crashing: Flame,
-  crashed: Flame,
-  dormant: Moon,
-  landed: CircleDot,
-  struggling: CircleX,
-}
-
-/** When a dormant wait began, as a person says it: "9:05 AM" today, "yesterday at 4:12 PM", else "Dec 10 at 4:12 PM". */
-function sinceWords(since: number, now: number): string {
-  const time = formatTime(since)
-  const day = localDay(since)
-  if (day === localDay(now)) return time
-  if (day === localDay(now - 86_400_000)) return `yesterday at ${time}`
-  return `${new Date(since).toLocaleDateString([], { month: 'short', day: 'numeric' })} at ${time}`
-}
-
-/** How long a window has left, short: "40s" under a minute, else whole minutes up ("3m"). */
-const leftWords = (ms: number): string => (ms < 60_000 ? `${Math.ceil(ms / 1000)}s` : `${Math.ceil(ms / 60_000)}m`)
-
-/** A satellite's state in words, as its button and its row say it. */
-export function phaseWords(s: Satellite, phase: OrbitPhase, now: number): string {
-  if (phase === OrbitPhase.Landed) return 'Landed, new output'
-  if (phase === OrbitPhase.Struggling) return 'Struggling'
-  if (phase === OrbitPhase.Working) {
-    const working = s.background ? 'Working in background' : 'Working'
-    const quiet = quietFor(s, now)
-    return quiet > 0 ? `${working}, quiet for ${leftWords(quiet)}` : working
-  }
-  if (phase === OrbitPhase.Dormant) return `Dormant: waiting since ${sinceWords(s.since, now)}`
-  const ask = s.reason ? `Needs you: ${s.reason}` : 'Needs you'
-  if (phase === OrbitPhase.Decaying) return saveLeft(s, now) > 0 ? `${ask}, answer now for a save` : ask
-  return `Crashed. ${ask}`
-}
-
-/**
- * A satellite's moons in words: how many side sessions and subagents it has, and which side sessions wait on you
- * ("2 side sessions, 1 waiting on you: Fix the flaky test · 3 subagents"). Empty with no moons.
- */
-export function moonWords(moons: readonly SatelliteMoon[]): string {
-  const sides = moons.filter((m) => m.kind === MoonKind.Side)
-  const waiting = sides.filter((m) => m.state === SatelliteState.NeedsYou)
-  const subagents = moons.filter((m) => m.kind === MoonKind.Subagent).length
-  return [
-    sides.length > 0 ? `${plural(sides.length, 'side session', 'side sessions')}${waiting.length > 0 ? `, ${waiting.length} waiting on you: ${waiting.map((m) => m.title).join(', ')}` : ''}` : '',
-    subagents > 0 ? plural(subagents, 'subagent', 'subagents') : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
 /** A length in field units as hundredths of the field's width (CSS multiplies by 1cqw), to place HTML over its drawing. */
 const pct = (units: number) => (units / FIELD_SIZE) * 100
 
@@ -194,7 +121,7 @@ const RINGS = (
       healthy
     </text>
     <text className={styles.bandLabel} data-band="low" {...bandLabel(LOW_ORBIT)}>
-      struggling
+      quiet
     </text>
     <circle className={styles.landing} cx={CENTRE} cy={CENTRE} r={LANDING_RADIUS} />
   </>
@@ -229,7 +156,7 @@ interface SavePop {
  * on the dashed outer ring. Clicking a satellite opens its session (a waiting one at the session that asks). The field
  * stops while the view is hidden, and stands still under reduced motion (decay, crashes and saves still show).
  */
-export function OrbitField({ satellites, onOpen, core, pointedKey = null, onFrame }: OrbitFieldProps) {
+export function OrbitField({ satellites, onOpen, core, saved = null, pointedKey = null, onFrame }: OrbitFieldProps) {
   const reduced = useReducedMotion()
   const visible = useDocumentVisible()
   const [pops, setPops] = useState<readonly SavePop[]>([])
@@ -238,16 +165,15 @@ export function OrbitField({ satellites, onOpen, core, pointedKey = null, onFram
   const { now, t, from } = useFieldClock(!visible ? 'off' : reduced ? 'second' : 'frame')
   const places = useRef(new Map<string, SatellitePlace>())
 
-  // Saves: a new snapshot in which a wait has ended inside its save window, while the field shows, pops where it was.
-  const [seen, setSeen] = useState(satellites)
-  if (seen !== satellites) {
-    setSeen(satellites)
-    const at = Date.now()
-    const saved = visible ? savesBetween(seen, satellites, at).filter((s) => places.current.has(s.key)) : []
-    if (saved.length > 0) {
-      const fresh = saved.map((s) => ({ wait: waitKey(s), place: places.current.get(s.key)!, at }))
-      setPops((prev) => [...prev.filter((p) => at - p.at < SAVE_POP_MS), ...fresh])
-      setSaid(saved.map((s) => `Saved ${s.title}, +${SAVE_POINTS}`).join('. '))
+  // Saves, as the score counted them: each pops where the field last drew it.
+  const [seen, setSeen] = useState(saved)
+  if (seen !== saved) {
+    setSeen(saved)
+    const hits = saved?.satellites.filter((s) => places.current.has(s.key)) ?? []
+    if (saved && hits.length > 0) {
+      const fresh = hits.map((s) => ({ wait: waitKey(s), place: places.current.get(s.key)!, at: saved.at }))
+      setPops((prev) => [...prev.filter((p) => saved.at - p.at < SAVE_POP_MS), ...fresh])
+      setSaid(hits.map((s) => `Saved ${s.title}, +${SAVE_POINTS}`).join('. '))
     }
   }
 
@@ -363,13 +289,8 @@ export function OrbitField({ satellites, onOpen, core, pointedKey = null, onFram
           <g className={crashing.length > 0 ? styles.coreHit : undefined}>
             <circle className={styles.halo} cx={CENTRE} cy={CENTRE} r={CORE_RADIUS + 14} style={{ '--pull': pull } as CSSProperties} />
             <circle className={styles.core} cx={CENTRE} cy={CENTRE} r={CORE_RADIUS} />
-            {core === undefined && (
-              <text className={styles.coreLabel} x={CENTRE} y={CENTRE}>
-                You
-              </text>
-            )}
           </g>
-          {motion && crashing.map(({ s }) => <circle key={`crash:${s.key}`} className={styles.pulse} data-kind="crash" cx={CENTRE} cy={CENTRE} r={CORE_RADIUS} />)}
+          {motion && crashing.map(({ s }) => <circle key={`crash:${s.key}`} className={styles.pulse} cx={CENTRE} cy={CENTRE} r={CORE_RADIUS} />)}
         </svg>
         {motion && crashing.map(({ s, place }) => <span key={`burst:${s.key}`} className={styles.burst} style={placeStyle(place)} aria-hidden />)}
         {shown.map(({ s, place, transfer, burn }) => {
@@ -399,7 +320,7 @@ export function OrbitField({ satellites, onOpen, core, pointedKey = null, onFram
             </button>
           )
         })}
-        {core !== undefined && <div className={styles.planet}>{core}</div>}
+        <div className={styles.planet}>{core}</div>
         {popping.map((p) => (
           <span key={`save:${p.wait}:${p.at}`} className={styles.savePop} style={placeStyle(p.place)} aria-hidden>
             {`+${SAVE_POINTS} save`}

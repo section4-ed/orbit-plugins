@@ -41,8 +41,8 @@ describe('nearestToList', () => {
     expect(nearestToList(new Map([['a', at(300, 10)], ['c', at(10, 10)], ['x', at(5, 5)]]), { field, list, rows })).toBe('a')
   })
 
-  it('passes over landed, dormant and struggling satellites', () => {
-    for (const still of [OrbitPhase.Landed, OrbitPhase.Dormant, OrbitPhase.Struggling]) {
+  it('passes over landed and dormant satellites', () => {
+    for (const still of [OrbitPhase.Landed, OrbitPhase.Dormant]) {
       const places = new Map([['a', at(300, 10)], ['b', at(20, 60, still)]])
       expect(nearestToList(places, { field, list, rows })).toBe('a')
     }

@@ -1,4 +1,5 @@
 import type { Identity, ProjectsApi } from '../../sdk/orbit-projects-v0.0.2'
+import { isAccessEnded } from './access'
 
 /** How often the cards are read while the view shows. */
 export const POLL_MS = 1_500
@@ -35,7 +36,7 @@ export function watchCards(api: ProjectsApi, identity: Identity, revision: numbe
         receive(next)
       }
     } catch (error) {
-      if (/\b(?:denied|revoked|accountChanged)\b/i.test(String(error))) {
+      if (isAccessEnded(error)) {
         stopped = true
         revoke()
       }

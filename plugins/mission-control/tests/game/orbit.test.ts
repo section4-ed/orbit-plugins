@@ -24,7 +24,6 @@ import {
   crashedBetween,
   decayFraction,
   decayRadius,
-  isDormant,
   landedAngles,
   orbitAnchor,
   transferLead,
@@ -39,11 +38,10 @@ import {
   OrbitPhase as Phase,
   polar,
   satellitePlace,
-  savesBetween,
   startAngle,
   waitQueue,
 } from '../../src/game/orbit'
-import { CRASH_AFTER_MS, DORMANT_AFTER_MS, SAVE_WINDOW_MS } from '../../src/game/score'
+import { CRASH_AFTER_MS, DORMANT_AFTER_MS, isDormant, SAVE_WINDOW_MS } from '../../src/game/score'
 
 const NOW = Date.parse('2026-12-11T15:00:00Z')
 const MINUTE_MS = 60_000
@@ -53,7 +51,6 @@ const sat = (over: Partial<Satellite> & Pick<Satellite, 'key' | 'state'>): Satel
   moons: [],
   title: over.key,
   provider: 'claude',
-  dormant: false,
   since: NOW,
   background: false,
   ...over,
@@ -111,18 +108,13 @@ describe('satellitePlace', () => {
     expect(satellitePlace(s, { now: NOW, t: NOW + ORBIT_PERIOD / 2, landed: new Map() }).x).toBeCloseTo(2 * CENTRE - at.x)
   })
 
-  it('sinks a working satellite as it goes quiet, keeping its pace, and keeps a struggling one still at LOW_ORBIT', () => {
+  it('sinks a working satellite as it goes quiet, keeping its pace', () => {
     const quiet = sat({ key: 'q', state: SatelliteState.Working, since: NOW - QUIET_LOW_MS })
     const sunk = satellitePlace(quiet, { now: NOW, t: NOW, landed: new Map() })
     expect(distance(sunk)).toBeCloseTo(altitude(health(quiet, NOW)))
     expect(distance(sunk)).toBeLessThan(HIGH_ORBIT)
     expect(distance(sunk)).toBeGreaterThan(LOW_ORBIT)
     expect(satellitePlace(quiet, { now: NOW, t: NOW + ORBIT_PERIOD / 2, landed: new Map() }).angle - sunk.angle).toBeCloseTo(Math.PI)
-    const struggling = sat({ key: 's', state: SatelliteState.Struggling, since: NOW - MINUTE_MS })
-    const low = satellitePlace(struggling, { now: NOW, t: NOW, landed: new Map() })
-    expect(low.phase).toBe('struggling')
-    expect(distance(low)).toBeCloseTo(LOW_ORBIT)
-    expect(satellitePlace(struggling, { now: NOW + MINUTE_MS, t: NOW + MINUTE_MS, landed: new Map() })).toEqual(low)
   })
 
   it('holds still while animation time does, whatever real time does', () => {
@@ -235,7 +227,7 @@ describe('orbitAnchor', () => {
 })
 
 describe('health', () => {
-  it('is full while a working session is active, sinks evenly once it is quiet, and stops well above struggling', () => {
+  it('is full while a working session is active, sinks evenly once it is quiet, and stops above LOW_ORBIT', () => {
     const working = (quietMin: number) => sat({ key: 'w', state: SatelliteState.Working, since: NOW - quietMin * MINUTE_MS })
     expect(health(working(0), NOW)).toBe(1)
     expect(health(sat({ key: 'w', state: SatelliteState.Working, since: NOW - QUIET_AFTER_MS + 1 }), NOW)).toBe(1)
@@ -245,7 +237,6 @@ describe('health', () => {
     expect(health(sat({ key: 'w', state: SatelliteState.Working, since: NOW - 2 * QUIET_LOW_MS }), NOW)).toBe(floor)
     const mid = health(sat({ key: 'w', state: SatelliteState.Working, since: NOW - (QUIET_AFTER_MS + QUIET_LOW_MS) / 2 }), NOW)
     expect(mid).toBeCloseTo((1 + floor) / 2)
-    expect(health(sat({ key: 's', state: SatelliteState.Struggling }), NOW)).toBe(0)
     expect([altitude(0), altitude(1), altitude(2)]).toEqual([LOW_ORBIT, HIGH_ORBIT, HIGH_ORBIT])
   })
 
@@ -302,16 +293,15 @@ describe('moons', () => {
 })
 
 describe('dormant waits', () => {
-  it('goes dormant when main says so or once the wait reaches DORMANT_AFTER_MS, and only while it waits', () => {
+  it('goes dormant once the wait reaches DORMANT_AFTER_MS, and only while it waits', () => {
     const since = NOW - DORMANT_AFTER_MS
     expect(orbitPhase(sat({ key: 'a', state: SatelliteState.NeedsYou, since: since + 1 }), NOW)).toBe('crashed')
     expect(orbitPhase(sat({ key: 'a', state: SatelliteState.NeedsYou, since }), NOW)).toBe('dormant')
-    expect(orbitPhase(sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW, dormant: true }), NOW)).toBe('dormant')
     expect(isDormant(sat({ key: 'a', state: SatelliteState.Working, since }), NOW)).toBe(false)
   })
 
   it('never crashes', () => {
-    const asleep = sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW - DECAY_MS, dormant: true })
+    const asleep = sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW - DORMANT_AFTER_MS })
     expect(crashedBetween([asleep], NOW - 1, NOW)).toEqual([])
   })
 
@@ -330,23 +320,7 @@ describe('saves', () => {
     expect(saveLeft(sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW - MINUTE_MS }), NOW)).toBe(SAVE_WINDOW_MS - MINUTE_MS)
     expect(saveLeft(sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW - SAVE_WINDOW_MS }), NOW)).toBe(0)
     expect(saveLeft(sat({ key: 'a', state: SatelliteState.Working, since: NOW }), NOW)).toBe(0)
-    expect(saveLeft(sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW, dormant: true }), NOW)).toBe(0)
-  })
-
-  it('finds the waits a later snapshot ended inside their window (answered, or off the field), and not ones still waiting or too late', () => {
-    const answered = sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW - MINUTE_MS })
-    const askedAgain = sat({ key: 'b', state: SatelliteState.NeedsYou, since: NOW - MINUTE_MS })
-    const still = sat({ key: 'c', state: SatelliteState.NeedsYou, since: NOW - MINUTE_MS })
-    const gone = sat({ key: 'd', state: SatelliteState.NeedsYou, since: NOW - MINUTE_MS })
-    const late = sat({ key: 'e', state: SatelliteState.NeedsYou, since: NOW - SAVE_WINDOW_MS - 1 })
-    const after = [
-      { ...answered, state: SatelliteState.Working, since: NOW },
-      { ...askedAgain, since: NOW },
-      still,
-      { ...late, state: SatelliteState.Landed, since: NOW },
-    ]
-    // A card's wait start is its newest activity, so a session still waiting with a new start has not been answered.
-    expect(savesBetween([answered, askedAgain, still, gone, late], after, NOW).map((s) => s.key)).toEqual(['a', 'd'])
+    expect(saveLeft(sat({ key: 'a', state: SatelliteState.NeedsYou, since: NOW - DORMANT_AFTER_MS }), NOW)).toBe(0)
   })
 })
 
@@ -355,7 +329,6 @@ describe('waitQueue', () => {
     const sats = [
       sat({ key: 'fresh', state: SatelliteState.NeedsYou, since: NOW - MINUTE_MS }),
       sat({ key: 'busy', state: SatelliteState.Working }),
-      sat({ key: 'asleep-new', state: SatelliteState.NeedsYou, since: NOW - 2 * MINUTE_MS, dormant: true }),
       sat({ key: 'old', state: SatelliteState.NeedsYou, since: NOW - 10 * MINUTE_MS }),
       sat({ key: 'asleep-old', state: SatelliteState.NeedsYou, since: NOW - DORMANT_AFTER_MS - MINUTE_MS }),
       sat({ key: 'down', state: SatelliteState.Landed }),
@@ -377,10 +350,9 @@ describe('allClear', () => {
 
   it('is never clear from an empty queue, nor when a wait only went dormant', () => {
     expect(allClear([], [working('a')], NOW)).toBe(false)
-    expect(allClear(['a'], [waiting('a', { dormant: true })], NOW)).toBe(false)
     expect(allClear(['a'], [waiting('a', { since: NOW - DORMANT_AFTER_MS - MINUTE_MS })], NOW)).toBe(false)
     // A dormant wait elsewhere does not hold the queue open.
-    expect(allClear(['a'], [working('a'), waiting('z', { dormant: true })], NOW)).toBe(true)
+    expect(allClear(['a'], [working('a'), waiting('z', { since: NOW - DORMANT_AFTER_MS })], NOW)).toBe(true)
   })
 })
 

@@ -1,10 +1,11 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type Ref, type RefObject } from 'react'
-import { formatUsd } from '../game/format'
+import { formatBurn } from '../game/format'
 import { crashAt, health, OrbitPhase, orbitPhase } from '../game/orbit'
 import type { Satellite } from '../game/types'
 import { HostMark, hostColor } from './brands'
 import { LEADER_ROW, leaderRow, leaderRows, ROW_SLIDE } from './LeaderLine'
-import { moonWords, PHASE_ICON, phaseWords } from './OrbitField'
+import { moonWords, PHASE_ICON, phaseWords } from './describe'
+import { useReducedMotion } from './hooks'
 import styles from './FlightList.module.css'
 
 export interface FlightListProps {
@@ -60,7 +61,7 @@ export interface FlightListHandle {
 }
 
 /** Where each phase sits in the list: what needs you soonest first. */
-const PHASE_ORDER: Record<OrbitPhase, number> = { crashed: 0, crashing: 0, decaying: 1, struggling: 2, landed: 3, working: 4, dormant: 5 }
+const PHASE_ORDER: Record<OrbitPhase, number> = { crashed: 0, crashing: 0, decaying: 1, landed: 2, working: 3, dormant: 4 }
 
 /**
  * The satellites in the list's order: crashed waits, then live ones nearest crashing first, landed oldest first, working
@@ -155,14 +156,13 @@ function rowTops(list: HTMLElement | null): Map<string, number> {
   return new Map(leaderRows(list).map((row) => [row.getAttribute(LEADER_ROW)!, row.getBoundingClientRect().top]))
 }
 
-const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-
 /**
  * The list's reorders (`order`, its keys in order): each row slides from where it was to where it now is (FLIP), unless
  * motion is reduced; and a pointer held still over the list hovers the row now under it. Returns where the pointer is over
  * the list (its clientY), null while off it, for the list's own pointer events to keep.
  */
 function useReorder(list: RefObject<HTMLUListElement | null>, order: string, onHover?: (key: string | null) => void) {
+  const reduced = useReducedMotion()
   const pointer = useRef<number | null>(null)
   const shown = useRef(order)
   const before = useRef<Map<string, number> | null>(null)
@@ -182,13 +182,13 @@ function useReorder(list: RefObject<HTMLUListElement | null>, order: string, onH
       const under = rows.find((_, i) => boxes[i]!.top <= y && y < boxes[i]!.bottom)
       onHover(under?.getAttribute(LEADER_ROW) ?? null)
     }
-    if (!was || reducedMotion()) return
+    if (!was || reduced) return
     rows.forEach((row, i) => {
       const from = was.get(row.getAttribute(LEADER_ROW)!)
       const dy = from === undefined ? 0 : from - boxes[i]!.top
       if (dy !== 0 && typeof row.animate === 'function') row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { id: ROW_SLIDE, duration: REORDER_MS, easing: 'ease-out' })
     })
-    // onHover is read as it is when the order changes.
+    // onHover and reduced are read as they are when the order changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order])
   return pointer
@@ -241,7 +241,7 @@ function FlightRow({ satellite: s, now, leader, onOpen, onHover, onFocus }: RowP
         </div>
         {burn != null && burn > 0 && (
           <span className={`body-xs ${s.fuel?.runaway ? 'warning' : 'tertiary'} ${styles.burn}`} title="Burn at API list price">
-            {`${formatUsd(burn)}/h`}
+            {formatBurn(burn)}
           </span>
         )}
       </div>

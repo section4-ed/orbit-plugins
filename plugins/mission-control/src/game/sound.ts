@@ -1,5 +1,6 @@
 import { SatelliteState, type Satellite } from './types'
-import { allClear, crashAt, crashedBetween, DECAY_MS, isLiveWait, OrbitPhase, orbitPhase, waitQueue } from './orbit'
+import { allClear, crashAt, crashedBetween, DECAY_MS, OrbitPhase, orbitPhase, waitQueue } from './orbit'
+import { isLiveWait } from './score'
 
 /**
  * Mission Control's sound, off until you turn it on: a soft ping when a satellite starts waiting on you, a low hum that
@@ -73,7 +74,7 @@ export function humLevel(satellites: readonly Satellite[], now: number): number 
 }
 
 /** The parts of an AudioContext the engine uses, so a test can hand it a fake. */
-export type SoundContext = Pick<AudioContext, 'currentTime' | 'destination' | 'state' | 'createOscillator' | 'createGain' | 'resume' | 'close'>
+export type SoundContext = Pick<AudioContext, 'currentTime' | 'destination' | 'state' | 'createOscillator' | 'createGain' | 'resume' | 'suspend' | 'close'>
 
 /** The pitches each sound is built from, in Hz (exported so a test can tell which cue played). */
 export const PITCH = {
@@ -140,6 +141,13 @@ export class SoundEngine {
     if (this.volume > 0) this.play(cue)
   }
 
+  /** Goes quiet until the next update: the hum stops, the context suspends, and the next frame starts afresh (no cues for what happened meanwhile). */
+  pause(): void {
+    this.last = null
+    this.stopHum(0)
+    if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {})
+  }
+
   dispose(): void {
     this.hum = null
     this.last = null
@@ -181,7 +189,15 @@ export class SoundEngine {
     else this.note(PITCH[Cue.Crash][0], at, 0.45, PEAK, 45)
   }
 
-  /** Moves the hum to `level` (0 to 1), starting its oscillators the first time it is heard; at 0 it fades out and keeps running silent. */
+  /** Stops the hum's oscillators `after` seconds from now, and forgets them. */
+  private stopHum(after: number): void {
+    if (!this.hum || !this.ctx) return
+    const at = this.ctx.currentTime + after
+    this.hum.oscs.forEach((osc) => osc.stop(at))
+    this.hum = null
+  }
+
+  /** Moves the hum to `level` (0 to 1), starting its oscillators when it is heard; at 0 it fades out and stops. */
   private setHum(level: number): void {
     if (level === 0 && !this.hum) return
     const ctx = this.context()
@@ -205,5 +221,7 @@ export class SoundEngine {
     const t = ctx.currentTime
     this.hum.gain.gain.setTargetAtTime(level * HUM_PEAK * this.volume, t, HUM_GLIDE)
     this.hum.oscs.forEach((osc, i) => osc.frequency.setTargetAtTime(PITCH.hum[i]! * (1 + (HUM_RISE - 1) * level), t, HUM_GLIDE))
+    // Five glide constants: faded to under 1%.
+    if (level === 0) this.stopHum(HUM_GLIDE * 5)
   }
 }

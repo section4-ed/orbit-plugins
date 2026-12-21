@@ -4,7 +4,7 @@ import {
   dayPoints,
   DORMANT_AFTER_MS,
   freshDay,
-  liveMultiplier,
+  fieldStatus,
   localDay,
   multiplier,
   SAVE_POINTS,
@@ -28,7 +28,6 @@ const sat = (key: string, state: SatelliteState, since = NOW - MINUTE, over: Par
   state,
   since,
   background: false,
-  dormant: false,
   moons: [],
   ...over,
 })
@@ -50,9 +49,10 @@ describe('multiplier', () => {
 
   it('reads the field: a crashed live wait breaks it, a dormant one does not', () => {
     const three = [working('a'), working('b'), working('c')]
-    expect(liveMultiplier(three, NOW)).toBe(1.4)
-    expect(liveMultiplier([...three, waiting('w', NOW - CRASH_AFTER_MS)], NOW)).toBe(1)
-    expect(liveMultiplier([...three, waiting('w', NOW - DORMANT_AFTER_MS)], NOW)).toBe(1.4)
+    expect(fieldStatus(three, NOW)).toMatchObject({ working: 3, crashed: false, multiplier: 1.4, live: [] })
+    expect(fieldStatus([...three, waiting('w', NOW - CRASH_AFTER_MS)], NOW)).toMatchObject({ crashed: true, multiplier: 1 })
+    const asleep = fieldStatus([...three, waiting('w', NOW - DORMANT_AFTER_MS)], NOW)
+    expect(asleep).toMatchObject({ crashed: false, multiplier: 1.4, live: [] })
   })
 })
 

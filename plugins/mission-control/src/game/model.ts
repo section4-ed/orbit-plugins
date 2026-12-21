@@ -1,4 +1,4 @@
-import { DORMANT_AFTER_MS } from './score'
+import { isRecord } from './guards'
 import { MoonKind, SatelliteState, type Moon, type Satellite } from './types'
 
 /**
@@ -6,7 +6,6 @@ import { MoonKind, SatelliteState, type Moon, type Satellite } from './types'
  * shape, so every field is checked here and anything unexpected is left out rather than trusted.
  */
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined)
 const time = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && Number.isFinite(Date.parse(v)) ? Date.parse(v) : undefined)
 
@@ -60,21 +59,18 @@ export function satelliteOf(family: unknown, now: number): Satellite | null {
     : null
   if (!state) return null
   const since = time(family.activeAt) ?? now
-  // A click on a waiting satellite opens the session that asked, as Orbit's own field does.
-  const asking = state === SatelliteState.NeedsYou ? members.find((m) => m.activity === 'waiting') : undefined
   const cost = isRecord(family.cost) && typeof family.cost.usd === 'number' && Number.isFinite(family.cost.usd)
     ? { usd: family.cost.usd, partial: family.cost.partial === true } : undefined
   const reason = text(family.waitingLabel)
   const step = text(family.stepLine)
   return {
     key,
-    ref: asking?.ref ?? key,
+    ref: text(family.openTarget) ?? key,
     title: own.title.split('\n')[0]!.trim() || 'Untitled session',
     provider: own.provider,
     state,
     since,
     background: family.background === true,
-    dormant: state === SatelliteState.NeedsYou && now - since >= DORMANT_AFTER_MS,
     moons: moons(members),
     ...(reason && { reason }),
     ...(step && state === SatelliteState.Working && { step }),

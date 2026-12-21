@@ -19,7 +19,6 @@ const sat = (key: string, state: SatelliteState, since: number, over: Partial<Sa
   state,
   since,
   background: false,
-  dormant: false,
   moons: [],
   ...over,
 })
@@ -47,9 +46,9 @@ describe('cuesBetween', () => {
     expect(cuesBetween(frame([waiting('a', NOW - 5 * MINUTE_MS)]), frame([waiting('a', NOW)]))).toEqual([])
   })
 
-  it('makes no sound for a dormant wait, whether main says so or its age does', () => {
+  it('makes no sound for a dormant wait', () => {
     const before = frame([working('a'), working('b')])
-    const after = frame([waiting('a', NOW, { dormant: true }), waiting('b', NOW - DORMANT_AFTER_MS - 1)])
+    const after = frame([waiting('a', NOW - DORMANT_AFTER_MS), waiting('b', NOW - DORMANT_AFTER_MS - 1)])
     expect(cuesBetween(before, after)).toEqual([])
   })
 
@@ -67,10 +66,6 @@ describe('cuesBetween', () => {
     expect(cuesBetween(after, frame([wait], NOW + 2000))).toEqual([])
   })
 
-  it('never thuds for a wait main has marked dormant', () => {
-    const wait = waiting('a', NOW - DECAY_MS + 500, { dormant: true })
-    expect(cuesBetween(frame([wait]), frame([wait], NOW + 1000))).toEqual([])
-  })
 })
 
 describe('all clear', () => {
@@ -79,7 +74,7 @@ describe('all clear', () => {
     const after = frame([working('a'), working('b')], NOW + 1000)
     expect(cuesBetween(before, after)).toEqual([Cue.AllClear])
     expect(cuesBetween(after, frame(after.satellites, NOW + 2000))).toEqual([])
-    expect(cuesBetween(before, frame([waiting('a', NOW - MINUTE_MS, { dormant: true }), working('b')], NOW + 1000))).toEqual([])
+    expect(cuesBetween(before, frame([waiting('a', NOW - DORMANT_AFTER_MS), working('b')], NOW + 1000))).toEqual([])
     expect(cuesBetween(frame([working('a')]), frame([working('a')], NOW + 1000))).toEqual([])
   })
 
@@ -100,15 +95,6 @@ describe('all clear', () => {
     expect(fake.values).toEqual([659])
   })
 
-  it('plays nothing with sound off', () => {
-    vi.useFakeTimers({ now: NOW })
-    const make = vi.fn(() => fakeContext().ctx)
-    const { rerender } = renderHook(({ sats }) => useMissionSound(sats, { on: false, volume: 0.5 }, make), { initialProps: { sats: [waiting('a', NOW - MINUTE_MS)] } })
-    rerender({ sats: [working('a')] })
-    act(() => vi.advanceTimersByTime(2000))
-    expect(make).not.toHaveBeenCalled()
-    vi.useRealTimers()
-  })
 })
 
 describe('humLevel', () => {
@@ -125,7 +111,7 @@ describe('humLevel', () => {
 
   it('stops once that wait has crashed, and ignores dormant waits', () => {
     expect(humLevel([waiting('a', NOW - DECAY_MS - 1000)], NOW)).toBe(0)
-    expect(humLevel([waiting('a', NOW - DECAY_MS * 0.9, { dormant: true })], NOW)).toBe(0)
+    expect(humLevel([waiting('a', NOW - DORMANT_AFTER_MS)], NOW)).toBe(0)
     // A crashed wait ahead of a falling one: the falling one hums.
     expect(humLevel([waiting('a', NOW - DECAY_MS - 1000), waiting('b', NOW - DECAY_MS * 0.8)], NOW)).toBeCloseTo(0.5)
   })
@@ -157,11 +143,12 @@ function fakeContext() {
       }
     },
     resume: vi.fn(async () => {}),
+    suspend: vi.fn(async () => {}),
     close: vi.fn(async () => {
       ctx.state = 'closed'
     }),
   }
-  return { ctx: ctx as unknown as SoundContext, started, values, close: ctx.close }
+  return { ctx: ctx as unknown as SoundContext & { suspend: ReturnType<typeof vi.fn> }, started, values, close: ctx.close }
 }
 
 describe('SoundEngine', () => {
@@ -177,7 +164,7 @@ describe('SoundEngine', () => {
     const fake = fakeContext()
     const engine = new SoundEngine(() => fake.ctx)
     engine.update(frame([working('a'), working('b')]), true)
-    expect(engine.update(frame([waiting('a', NOW), waiting('b', NOW, { dormant: true })], NOW + 1000), true)).toEqual([Cue.Wait])
+    expect(engine.update(frame([waiting('a', NOW), waiting('b', NOW - DORMANT_AFTER_MS)], NOW + 1000), true)).toEqual([Cue.Wait])
     expect(fake.started).toEqual([...PITCH[Cue.Wait]])
   })
 
@@ -237,26 +224,34 @@ describe('SoundEngine', () => {
 })
 
 describe('useMissionSound', () => {
-  afterEach(() => vi.useRealTimers())
-
-  it('makes no sound while off, and while on plays from the tab until it unmounts', () => {
-    vi.useFakeTimers({ now: NOW })
+  it('makes no sound while off, and while on plays what each update brings until it unmounts', () => {
     const fake = fakeContext()
     const make = vi.fn(() => fake.ctx)
-    const { rerender, unmount } = renderHook(({ sats, on }) => useMissionSound(sats, { on, volume: 0.5 }, make), {
-      initialProps: { sats: [working('a')], on: false },
-    })
-    rerender({ sats: [waiting('a', NOW)], on: false })
-    act(() => vi.advanceTimersByTime(2000))
+    const { result, rerender, unmount } = renderHook(({ on }) => useMissionSound({ on, volume: 0.5 }, true, make), { initialProps: { on: false } })
+    result.current.update(frame([working('a')]))
+    result.current.update(frame([waiting('a', NOW)], NOW + 1000))
     expect(make).not.toHaveBeenCalled()
 
-    rerender({ sats: [working('a')], on: true })
-    rerender({ sats: [waiting('a', NOW + 500)], on: true })
-    act(() => vi.advanceTimersByTime(1000))
+    rerender({ on: true })
+    result.current.update(frame([working('a')], NOW + 2000))
+    result.current.update(frame([waiting('a', NOW + 2500)], NOW + 3000))
     expect(fake.started).toEqual([...PITCH[Cue.Wait]])
 
     unmount()
     expect(fake.close).toHaveBeenCalled()
+  })
+
+  it('goes quiet when the view hides, and plays nothing for what changed meanwhile', () => {
+    const fake = fakeContext()
+    const make = () => fake.ctx
+    const { result, rerender } = renderHook(({ visible }) => useMissionSound({ on: true, volume: 0.5 }, visible, make), { initialProps: { visible: true } })
+    result.current.update(frame([working('a'), working('b')]))
+    result.current.update(frame([waiting('a', NOW + 500), working('b')], NOW + 1000))
+    rerender({ visible: false })
+    expect(fake.ctx.suspend).toHaveBeenCalled()
+    rerender({ visible: true })
+    result.current.update(frame([waiting('a', NOW + 500), waiting('b', NOW + 20_000)], NOW + 30_000))
+    expect(fake.started).toEqual([...PITCH[Cue.Wait]])
   })
 })
 

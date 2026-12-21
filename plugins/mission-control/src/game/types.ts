@@ -1,15 +1,10 @@
 import type { Fuel } from './fuel'
 
-/**
- * Where a session's satellite is: circling while it works, decaying while it waits on you, landed once it finished
- * unseen. Orbit's own Mission Control also has a struggling state for a failed turn; session cards do not say how a
- * turn ended, so the plugin never shows it.
- */
+/** Where a session's satellite is: circling while it works, decaying while it waits on you, landed once it finished unseen. */
 export enum SatelliteState {
   Working = 'working',
   NeedsYou = 'needs-you',
   Landed = 'landed',
-  Struggling = 'struggling',
 }
 
 /** What a moon is: a side session folded into the card, or a background agent one of its sessions runs. */
@@ -30,7 +25,7 @@ export interface Moon {
 export interface Satellite {
   /** The family's root reference: stable while the session is on Home. */
   key: string
-  /** The reference `open` takes: the session waiting on you when one does, else the family's own (its open target). */
+  /** The reference `open` takes: Orbit's open target for the card (the session waiting on you when one does). */
   ref: string
   title: string
   provider: string
@@ -41,8 +36,6 @@ export interface Satellite {
   reason?: string
   /** Working only through background jobs. */
   background: boolean
-  /** A wait older than DORMANT_AFTER_MS: drawn faded, out of every count. */
-  dormant: boolean
   moons: Moon[]
   /** Its live turn's latest step line, while it works in the foreground. */
   step?: string
