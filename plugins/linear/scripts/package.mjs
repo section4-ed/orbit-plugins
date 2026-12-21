@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile, utimes, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, utimes, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 import manifest from '../manifest.json' with { type: 'json' }
 import pkg from '../package.json' with { type: 'json' }
@@ -24,7 +24,9 @@ if (Buffer.byteLength(code) > 2 * 1024 * 1024 || /\/Users\/|process\.env|\bfetch
 await writeFile('dist/view.js', code)
 const connector = JSON.parse(await readFile('profiles/codex-reads.json', 'utf8'))
 await writeFile('dist/manifest.json', JSON.stringify({ ...manifest, connector }))
-const entries = ['manifest.json', 'view.js']
+await copyFile('orbit-details.json', 'dist/orbit-details.json')
+await copyFile('docs/projects-dark.png', 'dist/preview.png')
+const entries = ['manifest.json', 'view.js', 'orbit-details.json', 'preview.png']
 for (const file of entries) await utimes('dist/' + file, 946684800, 946684800)
 const bytes = execFileSync('zip', ['-Xq', '-', ...entries], {cwd:'dist', env:{...process.env,TZ:'UTC'}, maxBuffer:3 * 1024 * 1024})
 await writeFile('dist/orbit-plugin.zip', bytes)

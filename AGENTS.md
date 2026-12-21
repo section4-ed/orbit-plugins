@@ -13,8 +13,11 @@ credentials and private account details out of source, commits, artifacts and re
   connector works, or start from [Session Shortcut](https://github.com/section4-ed/orbit/tree/main/examples/session-shortcut)
   for a local view. Avoid copying a connector into a plugin that only needs a view.
 - Keep service reads and UI local to the plugin. Bundle scripts, styles and attribution locally. Never include
-  the preview, mock accounts, a credential, a network client, a worker or a native bridge in the production ZIP.
+  the preview app, mock accounts, a credential, a network client, a worker or a native bridge in the production ZIP.
   A new privilege or shared capability belongs in [Orbit’s architecture review](https://github.com/section4-ed/orbit/blob/main/docs/plugin-architecture.md).
+- To describe a plugin in Settings, include `orbit-details.json` with plain-text summary and description.
+  An optional root `preview.png` or `preview.gif` must use synthetic content. Check the file in the packaged
+  ZIP and expand the listing in Orbit. Use scoped release tags so Orbit can check for updates from metadata.
 - For connector views, pin the exact experimental API in the manifest and copy the matching portable declarations
   into `sdk/`. Review the diff before changing a checksum. Ship the reviewed connector profile inside the built
   manifest. Use the same profile to check requests locally. Validate replies and ignore late responses after

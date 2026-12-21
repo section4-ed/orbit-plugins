@@ -60,7 +60,7 @@ corepack pnpm@9.15.4 build
 corepack pnpm@9.15.4 package:plugin
 ```
 
-The packaging command rebuilds in production mode, embeds styles and license notices in the local view, and prints the SHA-256 of `dist/orbit-plugin.zip`. Its two entries are `manifest.json` and `view.js`. The seven read definitions are bundled as request validators. Orbit supplies the public API through `window.orbitPlugin`, enforces the read profile, verifies the Codex connection and decides whether access is trusted. The package contains no trust key or SDK runtime.
+The packaging command rebuilds in production mode, embeds styles and license notices in the local view, and prints the SHA-256 of `dist/orbit-plugin.zip`. Alongside `manifest.json` and `view.js`, Orbit reads `orbit-details.json` and `preview.png` for Settings → Plugins. The image is the synthetic Projects screenshot above. Keep the description and image in sync when changing that flow. The seven read definitions are bundled as request validators. Orbit supplies the public API through `window.orbitPlugin`, enforces the read profile, verifies the Codex connection and decides whether access is trusted. The package contains no trust key or SDK runtime.
 
 ### Install and manage a published release
 
