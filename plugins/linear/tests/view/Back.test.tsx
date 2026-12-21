@@ -10,6 +10,7 @@ it('preserves focus through the temporary card shown before the issue page arriv
   const issue = {id:'endpoint',projectId:project.id,key:'ENG-10',title:'Review endpoint',status:'Todo',statusType:null,parent:null}
   const anchor = {projectId:project.id,issueId:issue.id,ref:'root',offset:0,top:0}
   const props:MonitorProps = {
+    connection:{provider:'codex'},
     catalog:{projects:[project],identity:{workspaceId:'workspace',userId:'u',workspaceSlug:'demo'}},
     sections:[{
       project, pinned:true, counts:{waiting:1,working:0}, tree:null, loading:true,error:null,updatedAt:null,

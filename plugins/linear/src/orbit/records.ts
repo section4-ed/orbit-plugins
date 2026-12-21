@@ -10,6 +10,7 @@ export function createRecords(api: ProjectsApi, initial: Connection, failed: (er
   let pending: Promise<void> | null = null
   let dirty = false
   let stopped = false
+  let paused = false
 
   async function write() {
     try {
@@ -33,7 +34,7 @@ export function createRecords(api: ProjectsApi, initial: Connection, failed: (er
   function queue() {
     if (stopped) return false
     dirty = true
-    if (!pending) {
+    if (!pending && !paused) {
       pending = Promise.resolve().then(write)
       void pending.catch(() => { /* failed() reports errors for fire-and-forget preferences. */ })
     }
@@ -56,6 +57,16 @@ export function createRecords(api: ProjectsApi, initial: Connection, failed: (er
       if (stopped) return false
       book = value
       return queue()
+    },
+    // Finish changes already made before the switch. While the controls are
+    // inert, defer background reconciliation until the user cancels or stays.
+    pauseWrites() {
+      paused = true
+      return pending
+    },
+    resumeWrites() {
+      paused = false
+      if (dirty) queue()
     },
     flush: () => pending ?? Promise.resolve(),
     dispose() { stopped = true },

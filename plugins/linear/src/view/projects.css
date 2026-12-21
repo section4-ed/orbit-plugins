@@ -41,7 +41,21 @@
 .monitor-line .counts { font-size: 13px; gap: 14px; }
 .sync { width: 28px; height: 28px; border-radius: 7px; justify-content: center; }
 .sync:hover { color: var(--text); background: var(--chip); }
-.linear-connection { margin-top: 5px; font-size: 13px; color: var(--secondary); overflow-wrap: anywhere; }
+.linear-connection {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.linear-connection button { min-height: 26px; color: var(--running); }
+.linear-connection button:hover { text-decoration: underline; }
+.linear-connection button[aria-disabled=true] { cursor: wait; color: var(--muted); }
+.connection-status { font-size: 13px; color: var(--secondary); }
+.connection-status:not(:empty) { margin-top: 3px; }
 .linear-connection strong { color: var(--text); font-weight: 550; }
 .discovery strong { display: block; font-size: 16px; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 .discovery p { margin: 5px 0 14px; }
@@ -50,8 +64,9 @@
 .discovery-error button, .connection-help summary { color: var(--running); cursor: pointer; }
 .discovery button:hover, .discovery-error button:hover, .connection-help summary:hover { text-decoration: underline; }
 .connection-help { margin: 16px auto; max-width: 420px; }
-.connection-help ol { text-align: left; padding-left: 24px; }
-.connection-help li + li { margin-top: 8px; }
+.connection-help dl { text-align: left; }
+.connection-help dt { font-weight: 600; color: var(--text); }
+.connection-help dd { margin: 0 0 8px; }
 .monitor-tools { gap: 16px; margin-top: 13px; color: var(--secondary); font-size: 13px; }
 .monitor-tools input[type=checkbox] { width: 14px; height: 14px; margin: 0; accent-color: var(--focus); }
 .monitor-tools label, .monitor-tools .include { cursor: pointer; flex: none; white-space: nowrap; min-height: 28px; }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ReadRequest } from '../../src/data/types'
 import { LinearReadError, loadCatalog, loadIssueDetail, loadProject, lookup, resolve } from '../../src/data/reader'
+import { issueContext } from '../../src/orbit/context'
 import type { Reader } from '../../src/data/reader'
 import { createSampleReads } from '../../preview/reads'
 import { sampleIssueIds, sampleProjectIds } from '../../preview/fixtures'
@@ -121,4 +122,22 @@ describe('bounded Linear reads', () => {
     await expect(loadProject(input, projectId, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
     expect(input.read).toHaveBeenCalledTimes(1)
   })
+})
+
+it('uses the embedded project identity without a second provider search', async () => {
+  const read = vi.fn(async () => ({ ...issueRow, description: null, project: projectRow.name, projectKey: projectRow.id }))
+  const detail = await loadIssueDetail(reader(read), issueRow.uuid, signal)
+  expect(detail.project).toEqual({ id: projectId, key: projectRow.id, name: projectRow.name })
+  expect(read).toHaveBeenCalledTimes(1)
+})
+
+it('includes incoming blockers in issue drafts and never reverses the direction', async () => {
+  const relations = [
+    { type: 'blockedBy', relatedIssue: { identifier: 'DOCK-2', title: 'Sign off' } },
+    { type: 'blocks', relatedIssue: { identifier: 'DOCK-3', title: 'Install' } },
+  ]
+  const input = from([{ ...issueRow, parentId: null, description: null, project: projectRow.name, relations }, { comments: [] }])
+  const draft = await issueContext(input, projectId, issueRow.uuid, signal)
+  expect(draft.context).toContain('Blocked by DOCK-2 · Sign off')
+  expect(draft.context).not.toContain('DOCK-3')
 })

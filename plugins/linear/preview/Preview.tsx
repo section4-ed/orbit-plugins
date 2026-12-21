@@ -197,7 +197,10 @@ function SampleScope({ readState, storage, page, navigate, record, onReadEvent }
       ? <main className="preview-page"><p role="alert">Linear access is unavailable.</p></main>
       : <>
         {destination ? <Conversation destination={destination} sessions={state.sessions} back={() => setDestination(null)}/>
-          : page === 'linear' ? <Projects model={model} edit={edit} lookup={lookup}/>
+          : page === 'linear' ? <Projects model={model} edit={edit} lookup={lookup} connection={{
+            provider: sameIdentity(readState.reader.identity, sampleIdentity) ? 'codex' : 'claude',
+            async change() { onReadEvent('account'); return 'changed' },
+          }}/>
           : <Home state={state} model={model} edit={edit} rename={root => setOverlay({ kind: 'rename', root })}/>}
         {overlay?.kind === 'link' && <LinkDialog key={overlay.root} root={overlay.root} model={model}
           lookupRevision={revision} close={close}/>}

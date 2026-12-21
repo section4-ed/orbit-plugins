@@ -5,13 +5,13 @@ import { build } from 'vite'
 import manifest from '../manifest.json' with { type: 'json' }
 import pkg from '../package.json' with { type: 'json' }
 
-const sdk = await readFile('sdk/orbit-projects-v0.0.1.d.ts')
-if (createHash('sha256').update(sdk).digest('hex') !== 'bbba3a2c2fd0937191e09defe839bcc34e5f38154301f3831b8279f2f5bd2105') {
+const sdk = await readFile('sdk/orbit-projects-v0.0.2.d.ts')
+if (createHash('sha256').update(sdk).digest('hex') !== '6f3e3d5f209593aeebecf6d4fa0a77f0ca32ae576c876b57705814f2cb3577c7') {
   throw new Error('Orbit guest API declarations changed. Review the SDK pin before packaging.')
 }
-const required = ['sessions.cardData','sessions.interactive','connectors.read:codex-reads']
+const required = ['sessions.cardData','sessions.interactive','connectors.read:provider-reads']
 if (JSON.stringify(manifest.grants) !== JSON.stringify(required)) throw new Error('Check the Projects permissions')
-if (manifest.version !== pkg.version || manifest.orbitApi !== '0.0.1' || manifest.view !== 'view.js') {
+if (manifest.version !== pkg.version || manifest.orbitApi !== '0.0.2' || manifest.view !== 'view.js') {
   throw new Error('Check manifest version and Orbit API')
 }
 process.env.NODE_ENV = "production"
@@ -22,7 +22,7 @@ if (Buffer.byteLength(code) > 2 * 1024 * 1024 || /\/Users\/|process\.env|\bfetch
   throw new Error('Unsafe or oversized guest script')
 }
 await writeFile('dist/view.js', code)
-const connector = JSON.parse(await readFile('profiles/codex-reads.json', 'utf8'))
+const connector = JSON.parse(await readFile('profiles/provider-reads.json', 'utf8'))
 await writeFile('dist/manifest.json', JSON.stringify({ ...manifest, connector }))
 await copyFile('orbit-details.json', 'dist/orbit-details.json')
 await copyFile('docs/projects-dark.png', 'dist/preview.png')

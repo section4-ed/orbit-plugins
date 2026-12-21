@@ -179,6 +179,11 @@ export async function loadIssueDetail(reader: Reader, id: string, signal: AbortS
   const query = isRecord(row) && typeof row.project === 'string' && row.project.trim()
   if (!query) throw new Error('Linear did not return the issue’s project.')
 
+  // A provider can supply a complete project reference on the issue itself.
+  if (row.projectKey !== undefined) {
+    const project = parseProject({ uuid: issue.projectId, id: row.projectKey, name: query })
+    return { issue, description, parent, project }
+  }
   const projects = await allPages(reader, signal, 'projects', cursor => ({
     operation: 'list_projects',
     args: { query, fields: ['id', 'uuid', 'name'], includeArchived: false, ...(cursor && { cursor }) },

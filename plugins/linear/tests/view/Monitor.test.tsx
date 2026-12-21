@@ -11,6 +11,7 @@ const issue = {id:'endpoint',projectId:project.id,key:'ENG-10',title:'Migrate en
 
 function setup(): MonitorProps {
   return {
+    connection:{provider:'codex'},
     catalog:{projects:[project],identity:{workspaceId:'workspace',userId:'u',workspaceSlug:'demo'}},
     sections:[{
       project, pinned:true, counts:{waiting:1,working:2}, tree:projectTree([issue]), loading:false,error:null,updatedAt:null,

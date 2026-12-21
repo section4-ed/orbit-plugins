@@ -10,6 +10,7 @@ import { Projects } from '../../src/view/Projects'
 import { defaults } from '../../src/view/preferences'
 import { createModel, type Target } from '../../src/view/state'
 
+const connection = { provider: 'codex' } as const
 const pinA = sampleProjectIds.reporting
 const pinB = sampleProjectIds.developer
 const models: ReturnType<typeof createModel>[] = []
@@ -57,7 +58,7 @@ it('choosing ENG-10 pins and reveals it once and Back restores the same card', a
     return new DOMRect(0, top, 400, this.matches('[data-project-heading]') ? 50 : 640)
   })
   const sample = setup([pinB])
-  const view = render(<Projects model={sample.model}/>)
+  const view = render(<Projects connection={connection} model={sample.model}/>)
   await screen.findByRole('region', { name: 'Developer experience' })
   fireEvent.click(choose())
   const input = screen.getByRole('combobox')
@@ -81,7 +82,7 @@ it('choosing ENG-10 pins and reveals it once and Back restores the same card', a
   fireEvent.click(sessionTitle)
   expect(sample.opened).toHaveBeenCalledWith(sampleSessionRefs.waitingChild, sampleSessionRefs.reporting)
   view.unmount()
-  render(<Projects model={sample.model}/>)
+  render(<Projects connection={connection} model={sample.model}/>)
   const returned = within(report()).getByText('Review endpoint changes', { exact: true })
   const afterReturn = { cardY: returned.closest('article')!.getBoundingClientRect().y }
   expect(afterReturn.cardY).toBe(before.cardY)
@@ -90,7 +91,7 @@ it('choosing ENG-10 pins and reveals it once and Back restores the same card', a
 
 it('preserves explicit folds through all issues and child-title search, and records both launch targets', async () => {
   const { model, starts, external } = setup()
-  render(<Projects model={model}/>)
+  render(<Projects connection={connection} model={model}/>)
   await within(await screen.findByRole('region', { name: 'Reporting infrastructure' })).findByText('Review endpoint changes')
   fireEvent.click(within(report()).getByRole('button', { name: 'Collapse ENG-8' }))
   expect(within(report()).queryByText('Review endpoint changes')).toBeNull()
@@ -116,7 +117,7 @@ it('preserves explicit folds through all issues and child-title search, and reco
 
 it('keeps one waiting card when an exact issue move precedes a failed tree refresh', async () => {
   const { model, reads } = setup()
-  render(<Projects model={model}/>)
+  render(<Projects connection={connection} model={model}/>)
   await screen.findByRole('button', { name: 'Migrate endpoints' })
   reads.run('move')
   await act(async () => { await model.refresh() })
@@ -166,7 +167,7 @@ it('resolves stored issue links only for session families in the active scope', 
   const read = vi.spyOn(reads.getSnapshot().reader, 'read')
   const resolved = () => read.mock.calls.flatMap(([request]) =>
     request.operation === 'get_issue' ? [request.args.id] : [])
-  render(<Projects model={model}/>)
+  render(<Projects connection={connection} model={model}/>)
   await screen.findByRole('button', { name: 'Start session on MOB-12' })
   expect(resolved()).toContain(sampleIssueIds.onboardingChecklist)
   for (const id of scope.foreignIssues) expect(resolved()).not.toContain(id)
@@ -199,7 +200,7 @@ it('restores the position and focus of the related reference used to open a conv
   })
   const { model, opened } = setup()
   const relatedButton = () => screen.findByRole('button', { name: /Review endpoint changes · ENG-10/ })
-  const view = render(<Projects model={model}/>)
+  const view = render(<Projects connection={connection} model={model}/>)
   const related = await relatedButton()
   view.container.querySelector<HTMLElement>('.stack-scroll')!.scrollTop = 580
   const cardY = related.getBoundingClientRect().y
@@ -208,7 +209,7 @@ it('restores the position and focus of the related reference used to open a conv
   expect(opened).toHaveBeenCalledWith(sampleSessionRefs.waitingChild, sampleSessionRefs.reporting)
 
   view.unmount()
-  render(<Projects model={model}/>)
+  render(<Projects connection={connection} model={model}/>)
   const returned = await relatedButton()
   expect(returned).toHaveFocus()
   expect(returned.getBoundingClientRect().y).toBe(cardY)

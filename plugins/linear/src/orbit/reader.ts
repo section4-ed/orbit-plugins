@@ -1,5 +1,5 @@
-import type { ProjectsApi } from '../../sdk/orbit-projects-v0.0.1'
-import { isUuid } from '../data/parse'
+import type { Connection as GuestConnection, ProjectsApi } from '../../sdk/orbit-projects-v0.0.2'
+import { isRecord, isUuid } from '../data/parse'
 import { validateRequest } from '../data/profile'
 import { LinearReadError, type Reader } from '../data/reader'
 import type { Identity } from '../data/types'
@@ -19,16 +19,22 @@ export type { ProjectsApi }
 
 // Orbit binds every request (including continuations) to this view's verified
 // account. A revocation also invalidates concurrent replies in the guest.
-export async function connectReader(api: ProjectsApi, revoke: () => void) {
-  const connection = await api.call('connect') as Connection
+export async function connectReader(api: ProjectsApi, revoke: () => void, signal: AbortSignal) {
+  const answer = await api.call('connect')
+  signal.throwIfAborted()
+  const connection = answer as Connection & Pick<GuestConnection, 'provider' | 'capabilities'>
   const identity = connection?.identity
-  if (!isUuid(identity?.workspaceId) || !isUuid(identity.userId)
-    || (identity.workspaceSlug !== null && !/^[a-z0-9_-]+$/i.test(identity.workspaceSlug))) {
+  const provider = connection?.provider
+  if (!isRecord(identity) || !isUuid(identity.workspaceId) || !isUuid(identity.userId)
+    || (identity.workspaceSlug !== null
+      && (typeof identity.workspaceSlug !== 'string' || !/^[a-z0-9_-]+$/i.test(identity.workspaceSlug)))
+    || (provider !== 'codex' && provider !== 'claude')) {
     throw new LinearReadError('denied', 'Could not verify the Linear account.')
   }
 
   let denied = false
   function check() {
+    signal.throwIfAborted()
     if (denied) throw new LinearReadError('denied', 'Linear access is unavailable.')
   }
   const channel: ProjectsApi = {
@@ -39,6 +45,7 @@ export async function connectReader(api: ProjectsApi, revoke: () => void) {
         check()
         return result
       } catch (error) {
+        signal.throwIfAborted()
         if (!denied && /denied|accountChanged|revoked/i.test(String(error))) {
           denied = true
           revoke()
@@ -73,5 +80,6 @@ export async function connectReader(api: ProjectsApi, revoke: () => void) {
       }
     },
   }
-  return { connection, channel, reader }
+  const canChange = Array.isArray(connection.capabilities) && connection.capabilities.includes('connections.change')
+  return { connection, channel, reader, provider, canChange }
 }

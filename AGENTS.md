@@ -21,7 +21,9 @@ credentials and private account details out of source, commits, artifacts and re
 - For connector views, pin the exact experimental API in the manifest and copy the matching portable declarations
   into `sdk/`. Review the diff before changing a checksum. Ship the reviewed connector profile inside the built
   manifest. Use the same profile to check requests locally. Validate replies and ignore late responses after
-  revocation. Scope links to the verified workspace and user. Keep session refs opaque.
+  revocation. Declare managed read mappings in the profile. Orbit verifies the provider and owns account
+  selection. Show the selected provider, setup instructions and a gesture to change connections in the tab.
+  Verify the host contract is public before releasing a plugin that requires it. Scope links to the verified workspace and user. Keep session refs opaque.
 - Avoid background polling. Stop hidden work, coalesce refreshes and saves, bound concurrent reads and dispose
   listeners with the view. Test recurring work by counting requests. Keep clicks responsive during sync.
   Start a new context collection from a gesture and let Orbit review and send. Never retry an uncertain launch.

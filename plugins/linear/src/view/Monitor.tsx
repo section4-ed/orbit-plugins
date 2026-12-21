@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
+import type { ConnectionChange, ConnectionProvider } from '../../sdk/orbit-projects-v0.0.2'
 import { ChevronDown, RotateCw, Search, X } from 'lucide-react'
 import { Counts, ProjectSection } from './ProjectSection'
 import { ProjectPicker, type Choice } from './ProjectPicker'
@@ -10,6 +11,10 @@ type Section = Omit<ComponentProps<typeof ProjectSection>, 'now' | 'all' | 'jump
 export type Positions = { normal: Anchor | null, search: Anchor | null, focusAnchor?: Anchor | undefined, appliedJump?: Jump | undefined }
 export type MonitorProps = Omit<ComponentProps<typeof ProjectPicker>, 'dismiss'> & {
   sections: Section[]
+  connection: {
+    provider: ConnectionProvider
+    change?: (() => Promise<ConnectionChange>) | undefined
+  }
   query: string
   setQuery: (value: string) => void
   all: boolean
@@ -27,8 +32,46 @@ export type MonitorProps = Omit<ComponentProps<typeof ProjectPicker>, 'dismiss'>
   catalogFailed: boolean
 }
 
+function ConnectionStatus({ identity, workspace, connection, changing, setChanging }: {
+  changing: boolean
+  setChanging: (value: boolean) => void
+  identity: MonitorProps['catalog']['identity']
+  workspace: string
+  connection: MonitorProps['connection']
+}) {
+  const [status, setStatus] = useState('')
+  const change = connection.change
+  const provider = connection.provider === 'claude' ? 'Claude Code' : 'Codex'
+
+  async function chooseConnection() {
+    if (!change || changing) return
+    setChanging(true)
+    setStatus('')
+    try {
+      const result = await change()
+      if (result === 'unchanged') setStatus('Linear connection unchanged.')
+      if (result === 'unavailable') setStatus('No verified Linear connection is available. Check your Linear setup and try again.')
+    } catch {
+      setStatus('Couldn’t change the Linear connection. Try again or reopen the Linear tab.')
+    } finally {
+      setChanging(false)
+    }
+  }
+
+  return <>
+    <div className="linear-connection">
+      <span>Connected to Linear via {provider} · <strong title={identity.workspaceId}>{workspace}</strong>
+        {' · '}<span title={identity.userId}>Account {identity.userId.slice(0, 8)}</span>
+      </span>
+      {change && <button type="button" aria-disabled={changing} onClick={chooseConnection}>Change connection</button>}
+    </div>
+    {change && <div role="status" className="connection-status">{changing ? 'Choosing a Linear connection…' : status}</div>}
+  </>
+}
+
 export function Monitor(props: MonitorProps) {
   const { sections, query, all, jump, includeActive, positions, saveAnchor, initialProgress } = props
+  const [changing, setChanging] = useState(false)
   const [picking, setPicking] = useState(false)
   const [now, setNow] = useState(Date.now)
   const dropdown = useRef<HTMLDivElement>(null)
@@ -106,9 +149,11 @@ export function Monitor(props: MonitorProps) {
     positions.search = null
     props.setQuery(value)
   }
+  // React 18 passes the HTML inert attribute through as a string.
+  const locked = changing ? { inert: '' } : {}
   return <div className="projects-monitor">
     <header className="monitor-head">
-      <div className="monitor-line">
+      <div className="monitor-line" {...locked}>
         <div ref={dropdown} className="project-select">
           <h1 aria-label="Projects"><button type="button" ref={toggle} aria-label="Choose projects" disabled={!canBrowse} aria-expanded={pickerOpen}
             aria-controls={pickerOpen ? menuId : undefined} onClick={() => setPicking(!picking)}
@@ -125,15 +170,12 @@ export function Monitor(props: MonitorProps) {
         <button type="button" title="Sync now" aria-label="Sync now" className="sync"
           disabled={props.refreshing} onClick={props.refresh}><RotateCw size={16} aria-hidden/></button>
       </div>
-      <p className="linear-connection">
-        Connected to Linear via Codex · <strong title={identity.workspaceId}>{workspace}</strong>
-        {' · '}<span title={identity.userId}>Account {identity.userId.slice(0, 8)}</span>
-      </p>
+      <ConnectionStatus identity={identity} workspace={workspace} connection={props.connection} changing={changing} setChanging={setChanging}/>
       {props.catalogFailed && <p className="discovery-error" role="alert">
         Couldn’t {initialProgress === null ? 'refresh' : 'load'} Linear projects. {initialProgress === null && 'Showing the last result. '}
         Check your connection and workspace access. <button onClick={props.refresh}>Retry</button>
       </p>}
-      <div className="monitor-tools">
+      <div className="monitor-tools" {...locked}>
         <label className="stack-search"><Search size={15} aria-hidden/>
           <input ref={input} type="search" aria-label="Search projects, issues and sessions"
             value={query} disabled={!sections.length} placeholder="Search projects, issues and sessions"
@@ -148,7 +190,7 @@ export function Monitor(props: MonitorProps) {
         <label><input type="checkbox" checked={all} onChange={e => props.setAll(e.target.checked)}/>All issues</label>
       </div>
     </header>
-    <div className="stack-scroll" ref={scroller} onScroll={event => {
+    <div className="stack-scroll" {...locked} ref={scroller} onScroll={event => {
       const root = event.currentTarget
       if (restored.current === root.scrollTop) return
       restored.current = null

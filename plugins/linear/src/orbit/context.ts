@@ -51,10 +51,14 @@ export async function issueContext(reader: Reader, projectId: string, id: string
     if (!depth) lines.push(bounded(parseDescription(row),3000))
     parent = row.parentId
   }
-  if (isRecord(raw.relations) && Array.isArray(raw.relations.blockedBy)) {
-    for (const row of raw.relations.blockedBy.filter(isRecord)) {
-      if (isIssueKey(row.id)) lines.push('Blocked by ' + row.id + ' · ' + text(row.title))
-    }
+  const blockers = isRecord(raw.relations) && Array.isArray(raw.relations.blockedBy)
+    ? raw.relations.blockedBy
+    : Array.isArray(raw.relations) ? raw.relations.flatMap(relation =>
+      isRecord(relation) && relation.type === 'blockedBy' && isRecord(relation.relatedIssue)
+        ? [{ id: relation.relatedIssue.identifier, title: relation.relatedIssue.title }] : []) : null
+  if (!blockers) lines.push('Blocker information unavailable.')
+  else for (const row of blockers.filter(isRecord)) {
+    if (isIssueKey(row.id)) lines.push('Blocked by ' + row.id + ' · ' + text(row.title))
   }
   if (Array.isArray(raw.attachments)) {
     for (const item of raw.attachments.filter(isRecord)) {

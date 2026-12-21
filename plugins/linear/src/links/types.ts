@@ -1,4 +1,4 @@
-import type { LinkEntry } from '../../sdk/orbit-projects-v0.0.1'
+import type { LinkEntry } from '../../sdk/orbit-projects-v0.0.2'
 import type { Identity, IssueMatch } from '../data/types'
 
 /** The provider's stable reference. Consumers never parse it. */

@@ -1,5 +1,5 @@
 {
   "summary": "Link sessions to issues and start work from the Linear tab.",
-  "description": "Connect Linear through your Codex account, then browse and pin projects in the Linear tab. See which sessions are working or waiting for you under each issue.\n\nLink a session from Home, or start one from an issue and review its context before sending.",
+  "description": "Connect Linear through Claude Code or Codex, then browse and pin projects in the Linear tab. See which sessions are working or waiting for you under each issue.\n\nLink a session from Home, or start one from an issue and review its context before sending.",
   "preview": "preview.png"
 }

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import manifest from '../../manifest.json'
-import profile from '../../profiles/codex-reads.json'
+import profile from '../../profiles/provider-reads.json'
 import { parseIdentity } from '../../src/data/parse'
 import { validateRequest } from '../../src/data/profile'
 import { issueId, missingUserId, projectId, workspace } from '../fixtures/pages'
@@ -8,9 +8,9 @@ import { issueId, missingUserId, projectId, workspace } from '../fixtures/pages'
 it('Linear declares exactly seven reads and rejects unverified identities', () => {
   expect(manifest.id).toBe('linear-for-orbit')
   expect(manifest.contributes.tabs).toEqual([{ id: 'linear', label: 'Linear' }])
-  expect(manifest.grants).toEqual(['sessions.cardData', 'sessions.interactive', 'connectors.read:codex-reads'])
+  expect(manifest.grants).toEqual(['sessions.cardData', 'sessions.interactive', 'connectors.read:provider-reads'])
   expect(manifest.contributes['home.sessionActions']).toEqual([{id:'link-to-linear', label:'Link to Linear'}])
-  expect(manifest.orbitApi).toBe('0.0.1')
+  expect(manifest.orbitApi).toBe('0.0.2')
   expect(manifest).not.toHaveProperty('optional')
   expect(profile.operations.map(op => op.name).sort()).toEqual([
     'get_issue', 'get_project', 'get_user', 'get_workspace', 'list_comments', 'list_issues', 'list_projects'

@@ -1,24 +1,28 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createSampleReads } from '../../preview/reads'
 import { sampleLinkBook, sampleSessionRefs, sampleSessions } from '../../preview/sessions'
 import { sampleProjectIds } from '../../preview/fixtures'
 import { defaults } from '../../src/view/preferences'
 import type { ReadRequest } from '../../src/data/types'
+import type { ConnectionProvider } from '../../sdk/orbit-projects-v0.0.2'
+import { createRecords } from '../../src/orbit/records'
 import { OrbitView } from '../../src/orbit/entry'
 
 afterEach(cleanup)
-function host(sessionRef?: string) {
-  const {reader} = createSampleReads().getSnapshot()
+function host(sessionRef?: string, provider: ConnectionProvider = 'codex', capabilities = ['connections.change']) {
+  const reads = createSampleReads()
+  if (provider === 'claude') reads.run('account')
+  const {reader} = reads.getSnapshot()
   const {identity} = reader
   const sessions = sampleSessions(identity)
   const book = sampleLinkBook(identity)
   let revision = 0
   const call = vi.fn(async (method: string, input?: unknown) => {
     switch (method) {
-      case 'connect': return {identity, sessions, book, sessionRef, revision, preferences: defaults([sampleProjectIds.reporting])}
+      case 'connect': return {provider, capabilities, identity, sessions, book, sessionRef, revision, preferences: defaults([sampleProjectIds.reporting])}
       case 'read': return reader.read(input as ReadRequest, new AbortController().signal)
       case 'snapshot': return sessions
       case 'save': return ++revision
@@ -54,6 +58,7 @@ it('opens just the requested editor, then commits and updates Home before return
   expect(api.call.mock.calls.at(-1)).toEqual(['close'])
   expect(api.call.mock.calls.some(([m]) => m === 'compose')).toBe(false)
   expect(screen.queryByRole('heading', {name:'Projects'})).toBeNull()
+  expect(screen.queryByRole('button', {name:'Change connection'})).toBeNull()
 })
 it('revokes an open editor on a late denial', async () => {
   const api = host(sampleSessionRefs.unlinked)
@@ -85,6 +90,7 @@ it('explains how to reconnect a revoked account without retrying a closed bridge
   render(<OrbitView api={api} kind="tab"/>)
   fireEvent.click(await screen.findByText('Connect Linear'))
   expect(screen.getByText(/Settings → Plugins → Linear/)).toBeVisible()
+  expect(screen.getByText(/Settings → Connectors and connect Linear/)).toBeVisible()
   expect(screen.getByText(/reopen the Linear tab/)).toBeVisible()
   expect(screen.queryByRole('button', {name:'Retry'})).toBeNull()
   expect(screen.queryByText(/Connected to Linear/)).toBeNull()
@@ -124,4 +130,141 @@ it('distinguishes a partial list, a failed continuation, zero visible projects a
   fireEvent.click(screen.getByRole('button',{name:'Choose projects'}))
   expect(screen.getAllByRole('option')).toHaveLength(4)
   expect(pages).toBe(6)
+})
+
+it.each([
+  ['unavailable', /couldn’t find an available Linear connection/],
+  ['cancelled', /selection was cancelled/],
+] as const)('can retry an initial %s response without exposing account data', async (reason, message) => {
+  const api = host(undefined, 'claude', [])
+  api.call.mockRejectedValueOnce(new Error('Error from Orbit: ' + reason))
+  render(<OrbitView api={api} kind="tab"/>)
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  expect(screen.queryByText(/Connected to Linear/)).toBeNull()
+  expect(api.call.mock.calls).toEqual([['connect']])
+  fireEvent.click(screen.getByRole('button', {name:'Retry'}))
+  expect(await screen.findByText(/Connected to Linear via Claude Code/)).toHaveTextContent('orbit-sample-studio')
+  expect(screen.queryByRole('button', {name:'Change connection'})).toBeNull()
+  expect(api.call.mock.calls.filter(([method]) => method === 'connect')).toHaveLength(2)
+})
+
+it('keeps the current account after cancellation, unavailability or a failed picker call', async () => {
+  const api = host()
+  const original = api.call.getMockImplementation()!
+  let finishChoice!: (result: 'unchanged') => void
+  const choice = new Promise<'unchanged'>(resolve => { finishChoice = resolve })
+  const choose = vi.fn()
+    .mockReturnValueOnce(choice)
+    .mockResolvedValueOnce('unavailable')
+    .mockRejectedValueOnce(new Error('private diagnostic'))
+  api.call.mockImplementation((method, input) => method === 'changeConnection' ? choose() : original(method, input))
+  render(<OrbitView api={api} kind="tab"/>)
+  await screen.findByRole('button', {name:'Migrate endpoints'})
+  const button = screen.getByRole('button', {name:'Change connection'})
+  expect(choose).not.toHaveBeenCalled()
+  button.focus()
+  fireEvent.click(button)
+  expect(api.call).toHaveBeenLastCalledWith('changeConnection')
+  expect(button).toHaveFocus()
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  fireEvent.click(button)
+  expect(choose).toHaveBeenCalledOnce()
+  finishChoice('unchanged')
+  expect(await screen.findByText('Linear connection unchanged.')).toBeVisible()
+  fireEvent.click(button)
+  expect(await screen.findByText(/No verified Linear connection is available/)).toBeVisible()
+  fireEvent.click(button)
+  expect(await screen.findByText(/Couldn’t change the Linear connection/)).toBeVisible()
+  expect(screen.queryByText(/private diagnostic/)).toBeNull()
+  expect(screen.getByText(/Connected to Linear via Codex/)).toBeVisible()
+  expect(screen.getByRole('button', {name:'Migrate endpoints'})).toBeVisible()
+  expect(button).toHaveAttribute('aria-disabled', 'false')
+  expect(api.call.mock.calls.filter(([method]) => method === 'connect')).toHaveLength(1)
+})
+
+it('disposes the changed view, ignores its pending reads and lets Orbit open the next account', async () => {
+  const codex = host()
+  const claude = host(undefined, 'claude')
+  const original = codex.call.getMockImplementation()!
+  let completeRead!: (response: unknown) => void
+  const stalePage = new Promise(resolve => { completeRead = resolve })
+  let oldPage: unknown
+  codex.call.mockImplementation(async (method, input) => {
+    if (method === 'changeConnection') return 'changed'
+    const value = await original(method, input)
+    if (method === 'read' && (input as ReadRequest).operation === 'list_projects') {
+      oldPage = value
+      return stalePage
+    }
+    return value
+  })
+  const view = render(<OrbitView key="old" api={codex} kind="tab"/>)
+  await waitFor(() => expect(oldPage).toBeDefined())
+  fireEvent.click(screen.getByRole('button', {name:'Change connection'}))
+  expect(await screen.findByText('Opening the new Linear connection…')).toBeVisible()
+  expect(screen.queryByText('orbit-sample')).toBeNull()
+  expect(screen.queryByRole('heading', {name:'Projects'})).toBeNull()
+  view.rerender(<OrbitView key="new" api={claude} kind="tab"/>)
+  await screen.findByText('orbit-sample-studio')
+  const oldCalls = codex.call.mock.calls.length
+  await act(async () => { completeRead(oldPage); await stalePage })
+  expect(codex.call.mock.calls).toHaveLength(oldCalls)
+  expect(codex.call.mock.calls.filter(([method]) => method === 'connect')).toHaveLength(1)
+  expect(screen.queryByText('orbit-sample')).toBeNull()
+  expect(screen.queryByText('Review endpoint changes')).toBeNull()
+  expect(screen.getByText(/Connected to Linear via Claude Code/)).toBeVisible()
+})
+
+it.each([false, true])('drains saves and requires the original switch gesture (expired %s)', async expired => {
+  const api = host()
+  const original = api.call.getMockImplementation()!
+  let written!: () => void
+  const saved = new Promise<void>(resolve => { written = resolve })
+  const choose = vi.fn(async () => 'unchanged')
+  api.call.mockImplementation(async (method, input) => {
+    if (method === 'save') await saved
+    if (method === 'changeConnection') return choose()
+    return original(method, input)
+  })
+  render(<OrbitView api={api} kind="tab"/>)
+  await screen.findByRole('button', {name:'Migrate endpoints'})
+  fireEvent.click(screen.getByRole('switch', {name:'Include active'}))
+  await waitFor(() => expect(api.call.mock.calls.some(([method]) => method === 'save')).toBe(true))
+  const button = screen.getByRole('button', {name:'Change connection'})
+  const time = vi.spyOn(performance, 'now').mockReturnValue(100)
+  try {
+    fireEvent.click(button)
+    expect(choose).not.toHaveBeenCalled()
+    if (expired) {
+      time.mockReturnValue(16_000)
+      fireEvent.keyDown(button, { key: 'Shift' })
+    }
+    written()
+    if (expired) {
+      expect(await screen.findByText(/Couldn’t change the Linear connection/)).toBeVisible()
+      expect(choose).not.toHaveBeenCalled()
+      fireEvent.click(button)
+    }
+    expect(await screen.findByText('Linear connection unchanged.')).toBeVisible()
+  } finally { time.mockRestore() }
+  expect(choose).toHaveBeenCalledOnce()
+})
+
+it('defers background saves during selection and coalesces them when the account stays', async () => {
+  const { reader } = createSampleReads().getSnapshot()
+  const { identity } = reader
+  const call = vi.fn().mockResolvedValue(1)
+  const records = createRecords({ call }, {
+    identity, book: { entries: {} }, sessions: { ...sampleSessions(identity), families: [] }, revision: 0,
+  }, vi.fn())
+  await records.pauseWrites()
+  records.preferences.write(defaults([]))
+  records.preferences.write(defaults([sampleProjectIds.reporting]))
+  await records.flush()
+  expect(call).not.toHaveBeenCalled()
+  records.resumeWrites()
+  await records.flush()
+  expect(call).toHaveBeenCalledExactlyOnceWith('save', expect.objectContaining({
+    revision: 0, preferences: defaults([sampleProjectIds.reporting]),
+  }))
 })

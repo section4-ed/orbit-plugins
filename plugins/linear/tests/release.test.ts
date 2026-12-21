@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { expect, it } from 'vitest'
-import connector from '../profiles/codex-reads.json'
+import connector from '../profiles/provider-reads.json'
 import manifest from '../manifest.json'
 
 it('builds a browser-only archive without private modules, sample data or remote assets', () => {

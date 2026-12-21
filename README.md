@@ -41,7 +41,7 @@ See [AGENTS.md](AGENTS.md) for adding a plugin and the release checklist.
 
 ## Install a release
 
-Use an Orbit build supporting [experimental API 0.0.1](https://github.com/section4-ed/orbit/blob/main/docs/plugins.md).
+Use an Orbit build supporting [experimental API 0.0.2](https://github.com/section4-ed/orbit/blob/main/docs/plugins.md).
 For [Linear for Orbit](plugins/linear/), open **Settings → Plugins**, select **Check for updates** and
 choose **Review install**. Check the publisher and requested access before approving. For any other
 [published release](https://github.com/section4-ed/orbit-plugins/releases), copy its individual release URL. In **Settings → Plugins**, paste it, choose **Review release** and review the
@@ -52,7 +52,7 @@ Orbit tracks each repository and plugin separately. If you already use a copy fr
 
 ## Package a plugin
 
-Follow the build instructions in the plugin directory. Each GitHub release uses the tag `<manifest-id>-v<version>` and carries one `orbit-plugin.zip` with `manifest.json` at the archive root. For example, Linear for Orbit version `1.1.1` uses `linear-for-orbit-v1.1.1`. Its manifest pins the experimental Orbit API to `0.0.1`. This API may change before 1.0.
+Follow the build instructions in the plugin directory. Each GitHub release uses the tag `<manifest-id>-v<version>` and carries one `orbit-plugin.zip` with `manifest.json` at the archive root. The Linear manifest pins the experimental Orbit API to `0.0.2`. Update Orbit first, then review the plugin’s requested access. This API may change before 1.0.
 
 ## Automatic releases
 

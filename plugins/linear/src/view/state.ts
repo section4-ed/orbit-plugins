@@ -360,7 +360,7 @@ export function createModel(services: Services) {
     const placement = reconcile()
     const catalog = denied ? null : current.catalog
     const projects = catalog ? visibleProjects(catalog, prefs, placement) : []
-    const monitor: MonitorProps = {
+    const monitor: Omit<MonitorProps, 'connection'> = {
       catalog: catalog ?? { identity, projects: [], assignmentsAvailable: false },
       sections: projects.map(project => {
         const page = current.pages.get(project.id)

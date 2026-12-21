@@ -1,4 +1,4 @@
-import readProfile from '../../profiles/codex-reads.json'
+import readProfile from '../../profiles/provider-reads.json'
 import { isIssueKey, isIssueNumber, isRecord, isUuid } from './parse'
 import type { ReadRequest } from './types'
 
