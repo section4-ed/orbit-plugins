@@ -1,0 +1,81 @@
+/* The view: one stage filling the tab, scrolling only when the tab is shorter than the stage's least height. */
+.page {
+  container: mission / inline-size;
+  height: 100dvh;
+  overflow: auto;
+  padding: var(--padding-lg);
+}
+
+/* The stage: the flight list down its left (--list-width), the HUD's plates down its right (--hud-room), the sky (the orbit
+   field) centred between them. Its children are all placed absolutely, so it keeps a least height of its own. */
+.stage {
+  --list-width: clamp(280px, 28%, 400px);
+  --hud-width: 220px;
+  --hud-room: var(--hud-width);
+  --field-left: calc(var(--list-width) + var(--padding-lg));
+  --field-room: calc(100% - var(--field-left) - var(--hud-room));
+  position: relative;
+  height: 100%;
+  min-height: 520px;
+}
+
+.flights {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: var(--list-width);
+}
+
+/* Too narrow for the list beside the field: the list goes and the field takes the stage, under the HUD's plates. */
+@container mission (max-width: 720px) {
+  .stage {
+    --list-width: 0px;
+    --field-left: 0px;
+  }
+
+  .flights {
+    display: none;
+  }
+}
+
+@container mission (max-width: 1040px) {
+  .stage {
+    --hud-room: 0px;
+  }
+}
+
+/* A square as tall as the stage, never wider than the room between the list and the HUD. Children draw in it by share
+   of its width (container units). */
+.sky {
+  position: absolute;
+  top: 0;
+  left: calc(var(--field-left) + var(--field-room) / 2);
+  translate: -50% 0;
+  height: 100%;
+  max-width: var(--field-room);
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+
+.field {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* A failed open, over the field's foot on a plate as the HUD's. */
+.error {
+  position: absolute;
+  bottom: var(--padding-lg);
+  left: calc(var(--field-left) + var(--field-room) / 2);
+  translate: -50% 0;
+  z-index: 3;
+  max-width: 100%;
+  padding: var(--padding-sm) var(--padding-md);
+  border-radius: var(--border-radius-md);
+  background: color-mix(in srgb, var(--bg-base) 82%, transparent);
+  backdrop-filter: blur(6px);
+}

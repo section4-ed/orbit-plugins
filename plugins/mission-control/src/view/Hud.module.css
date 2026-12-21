@@ -1,0 +1,166 @@
+/* The HUD: two plates down the stage's right edge, Today at the top and Fuel at the bottom (the session list has the
+   left). Numbers keep tabular figures so they tick in place. */
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--padding-lg);
+  padding-right: var(--inspector-inset, 0);
+  pointer-events: none;
+}
+
+/* One corner: a stack of readouts on a faint plate so they read over the ring, clickable where they have controls. */
+.corner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--padding-md);
+  box-sizing: border-box;
+  max-width: var(--hud-width, 240px);
+  padding: var(--padding-md) var(--padding-lg);
+  border-radius: var(--border-radius-md);
+  background: color-mix(in srgb, var(--bg-base) 82%, transparent);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.corner[data-corner='right'] {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.readout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+  min-width: 0;
+}
+
+.corner[data-corner='right'] .readout {
+  align-items: flex-end;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  color: var(--fg-tertiary);
+  text-transform: uppercase;
+}
+
+.figure {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--gap-sm);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The goal bar: today's points as a share of the goal, success-green once reached. */
+.track {
+  width: 100%;
+  min-width: 120px;
+  height: var(--padding-xs);
+  border-radius: var(--border-radius-rounded);
+  background: var(--bg-disabled);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  width: calc(var(--progress) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fg-accent-lilac);
+  transition: width var(--motion-glide);
+}
+
+.track[data-reached] .fill {
+  background: var(--fg-system-success);
+}
+
+/* What the last look added to today's points ("+14"): it pops in beside them, or under reduced motion just shows. */
+.gainSlot:empty {
+  display: none;
+}
+
+.gain {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: gain var(--motion-glide);
+}
+
+@keyframes gain {
+  from {
+    opacity: 0;
+    translate: 0 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gain {
+    animation: none;
+  }
+}
+
+/* On the planet, over the core: the multiplier and how many work, in the core's ink; the multiplier turns lilac on a combo. */
+.planet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+  color: var(--bg-base);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.planet[data-combo] .value {
+  color: var(--bg-accent-light-lilac, var(--bg-base));
+}
+
+/* The goal under the bar: a quiet button that becomes a field to change it. */
+.goal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.goal:hover {
+  color: var(--fg-secondary);
+}
+
+.goalInput {
+  width: 6rem;
+  padding: var(--gap-xs) var(--padding-xs);
+  border: var(--border-width-thin) solid var(--border-primary);
+  border-radius: var(--border-radius-2xs);
+  background: var(--bg-base);
+  text-align: right;
+}
+
+/* The speaker at the top of the right corner, its volume slider beside it while sound is on. */
+.sound {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-sm);
+  margin-block: calc(-1 * var(--padding-xs));
+}
+
+.volume {
+  width: 5rem;
+  accent-color: var(--fg-accent-lilac);
+}

@@ -1,0 +1,49 @@
+/* The view's own words while it connects, fails or shows Home's action. */
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--padding-sm);
+  max-width: 34rem;
+  padding: var(--padding-lg);
+}
+
+.notice-actions {
+  display: flex;
+  gap: var(--padding-sm);
+  margin-top: var(--padding-sm);
+}
+
+.notice-button {
+  padding: var(--padding-xs) var(--padding-md);
+  border: var(--border-width-thin) solid var(--border-primary);
+  border-radius: var(--border-radius-rounded);
+  background: var(--bg-base);
+  cursor: pointer;
+}
+
+.notice-button:hover {
+  background: var(--bg-interactive-ghost-hover);
+}
+
+.notice-button:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-input-controls-primary-focus);
+  outline-offset: 2px;
+}
+
+.connection-help summary {
+  cursor: pointer;
+}
+
+.connection-help dl {
+  margin: var(--padding-sm) 0 0;
+}
+
+.connection-help dt {
+  font-weight: 600;
+}
+
+.connection-help dd {
+  margin: 0 0 var(--padding-sm);
+  color: var(--fg-secondary);
+}
