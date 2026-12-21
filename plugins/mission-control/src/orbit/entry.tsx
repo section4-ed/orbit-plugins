@@ -11,6 +11,12 @@ import { createRecords, type Records } from './records'
 import '../view/tokens.css'
 import './entry.css'
 
+/**
+ * The last view's final save. Orbit can open the view again in the same frame, which mounts a new OrbitView as the old one
+ * goes; the new one connects only after the old one's save lands, so it reads the saved revision and points it left.
+ */
+let lastSave: Promise<void> = Promise.resolve()
+
 type Failure = { message: string; reason: 'connection' | 'revoked' }
 
 interface Session {
@@ -72,7 +78,7 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
     const revoke = () => fail('Orbit ended Mission Control’s access.', 'revoked')
     // Each snapshot is parsed once, as it arrives.
     const receive = (snapshot: unknown) => setSatellites(satellitesOf(snapshot, Date.now())?.satellites ?? [])
-    api.call('connect').then(
+    lastSave.then(() => api.call('connect')).then(
       (answer) => {
         if (stopped) return
         const connection = answer as Connection
@@ -88,7 +94,7 @@ export function OrbitView({ api, kind }: { api: ProjectsApi; kind: 'tab' | 'acti
         window.addEventListener('pagehide', flush)
         dispose = () => {
           stopCards()
-          void records.flush().finally(records.dispose)
+          lastSave = records.flush().finally(records.dispose)
           document.removeEventListener('visibilitychange', onHide)
           window.removeEventListener('pagehide', flush)
         }

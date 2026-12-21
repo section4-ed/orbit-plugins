@@ -57,6 +57,12 @@ describe('multiplier', () => {
 })
 
 describe('step', () => {
+  it('keeps the day when the clock steps back, scoring nothing for that look', () => {
+    const today = watch(freshDay(NOW), [working('a')], NOW, 10 * MINUTE)
+    const back = step(today, [working('a')], today.last - 2 * SECOND)
+    expect(back).toMatchObject({ day: today.day, played: today.played, saves: today.saves, last: today.last - 2 * SECOND })
+  })
+
   it('scores agent-minutes times the multiplier for watched time', () => {
     const ledger = watch(freshDay(NOW), [working('a'), working('b'), working('c')], NOW, 10 * MINUTE)
     // 3 sessions for 10 minutes at x1.4.

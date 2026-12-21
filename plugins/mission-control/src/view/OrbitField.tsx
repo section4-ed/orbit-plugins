@@ -61,6 +61,9 @@ export interface FieldFrame {
   field: HTMLElement
 }
 
+/** How long the field remembers where a satellite that left was drawn: a few of the score's ticks. */
+const DEPARTED_MS = 5_000
+
 /** How long a save's "+5 save" shows where the wait was answered. */
 export const SAVE_POP_MS = 1_500
 
@@ -164,16 +167,23 @@ export function OrbitField({ satellites, onOpen, core, saved = null, pointedKey 
   const motion = !reduced && visible
   const { now, t, from } = useFieldClock(!visible ? 'off' : reduced ? 'second' : 'frame')
   const places = useRef(new Map<string, SatellitePlace>())
+  // Where satellites that just left the field were last drawn: a session answered and gone idle still pops its save,
+  // which the score's tick counts up to a second after the field last drew it.
+  const departed = useRef(new Map<string, { place: SatellitePlace; at: number }>())
+  const lastPlace = (key: string) => places.current.get(key) ?? departed.current.get(key)?.place
 
   // Saves, as the score counted them: each pops where the field last drew it.
   const [seen, setSeen] = useState(saved)
   if (seen !== saved) {
     setSeen(saved)
-    const hits = saved?.satellites.filter((s) => places.current.has(s.key)) ?? []
+    const hits = saved?.satellites.flatMap((s) => {
+      const place = lastPlace(s.key)
+      return place ? [{ s, place }] : []
+    }) ?? []
     if (saved && hits.length > 0) {
-      const fresh = hits.map((s) => ({ wait: waitKey(s), place: places.current.get(s.key)!, at: saved.at }))
+      const fresh = hits.map(({ s, place }) => ({ wait: waitKey(s), place, at: saved.at }))
       setPops((prev) => [...prev.filter((p) => saved.at - p.at < SAVE_POP_MS), ...fresh])
-      setSaid(hits.map((s) => `Saved ${s.title}, +${SAVE_POINTS}`).join('. '))
+      setSaid(hits.map(({ s }) => `Saved ${s.title}, +${SAVE_POINTS}`).join('. '))
     }
   }
 
@@ -221,6 +231,8 @@ export function OrbitField({ satellites, onOpen, core, saved = null, pointedKey 
   const keys = new Set(satellites.map((s) => s.key))
   for (const map of [transfers.current, anchors.current]) for (const key of map.keys()) if (!keys.has(key)) map.delete(key)
   for (const key of wanted.current.keys()) if (!satellites.some((s) => s.key === key && s.state === SatelliteState.Landed)) wanted.current.delete(key)
+  for (const [key, place] of places.current) if (!keys.has(key)) departed.current.set(key, { place, at: now })
+  for (const [key, { at }] of departed.current) if (keys.has(key) || now - at > DEPARTED_MS) departed.current.delete(key)
   places.current = new Map(shown.map(({ s, place }) => [s.key, place]))
   const frame = places.current
   useLayoutEffect(() => {

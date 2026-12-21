@@ -94,8 +94,14 @@ export const dayPoints = (ledger: Pick<DayLedger, 'played' | 'saves'>): number =
 
 export const freshDay = (now: number): DayLedger => ({ day: localDay(now), played: 0, saves: 0, waits: [], last: now })
 
-/** The ledger `step` builds on at `now`: `ledger` while it is still today, else a fresh day. */
-export const dayAt = (ledger: DayLedger, now: number): DayLedger => (ledger.day === localDay(now) && now >= ledger.last ? ledger : freshDay(now))
+/**
+ * The ledger `step` builds on at `now`: `ledger` while it is still today, else a fresh day. A clock that stepped back
+ * keeps the day and looks again from `now`, so the step scores nothing rather than starting the day over.
+ */
+export function dayAt(ledger: DayLedger, now: number): DayLedger {
+  if (ledger.day !== localDay(now)) return freshDay(now)
+  return now >= ledger.last ? ledger : { ...ledger, last: now }
+}
 
 /**
  * The waits under way at `day`'s last look that `sats` at `now` show answered in time: saves. A wait ends when its

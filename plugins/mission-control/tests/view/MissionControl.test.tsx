@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PREFERENCES } from '../../src/game/preferences'
 import { SatelliteState, type Satellite } from '../../src/game/types'
@@ -33,6 +33,17 @@ describe('MissionControl', () => {
 
   it('keeps today’s ledger once and saves nothing more while nothing scores', () => {
     expect(watch([], 30)).toHaveBeenCalledTimes(1)
+  })
+
+  it('pops a save for a session answered and gone from the field', () => {
+    vi.useFakeTimers({ now: NOW })
+    const asking: Satellite = { ...working('ask'), title: 'Pick a branch', state: SatelliteState.NeedsYou, since: NOW - 30_000 }
+    const props = { preferences: DEFAULT_PREFERENCES, onPreferences: vi.fn(), onOpen: async () => {} }
+    const { rerender } = render(<MissionControl satellites={[asking]} {...props} />)
+    act(() => vi.advanceTimersByTime(TICK_MS))
+    rerender(<MissionControl satellites={[]} {...props} />)
+    act(() => vi.advanceTimersByTime(TICK_MS))
+    expect(screen.getByText('Saved Pick a branch, +5')).toBeTruthy()
   })
 
   it('keeps the points as a working session scores them', () => {
