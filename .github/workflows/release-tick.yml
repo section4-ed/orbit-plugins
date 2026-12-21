@@ -1,0 +1,78 @@
+name: Plugin release tick
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '27 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and verify every plugin without publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# A waiting push may be replaced. Each real tick reads main after entering the queue
+# and compares every plugin with its own last release, so no push is lost.
+concurrency:
+  group: plugin-tick-${{ (github.event_name == 'pull_request' || inputs.dry_run) && github.run_id || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      commit: ${{ steps.source.outputs.commit }}
+      host: ${{ steps.plan.outputs.host }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        id: source
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - run: node --test scripts/*.test.mjs
+      - name: Find new and changed plugins
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_ALL: ${{ github.event_name == 'pull_request' || inputs.dry_run }}
+        run: |
+          flags=()
+          if [[ "$CHECK_ALL" == true ]]; then flags+=(--all); fi
+          jobs=$(node scripts/releases.mjs plan "${flags[@]}")
+          echo "jobs=$jobs" | tee -a "$GITHUB_OUTPUT"
+          if [[ "$jobs" != '[]' ]]; then
+            host=$(gh api repos/section4-ed/orbit/commits/main --jq .sha)
+            echo "host=$host" >> "$GITHUB_OUTPUT"
+          fi
+
+  plugin:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-plugin.yml
+    with:
+      folder: ${{ matrix.folder }}
+      tag: ${{ matrix.tag }}
+      version: ${{ matrix.version }}
+      commit: ${{ needs.plan.outputs.commit }}
+      host: ${{ needs.plan.outputs.host }}
+      publish: ${{ matrix.due && github.event_name != 'pull_request' && !inputs.dry_run }}

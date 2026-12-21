@@ -44,20 +44,22 @@ credentials and private account details out of source, commits, artifacts and re
    summary. Push only a fast-forward and verify the remote SHA. Remove only your merged worktree and branch.
    Stop servers you started. Report verification, commit and any remaining release work.
 
-This repository has ordinary public Git history. Orbit’s local private mirror, publication refs, worktree
-script, signing and Mac release tick belong to the host. This repository uses local checks. Merging source
-does not publish a plugin release.
+This repository uses ordinary public Git history. Orbit’s private mirror, publication refs, worktree script,
+signing and Mac release tick belong to the host. Here the [plugin release tick](README.md#automatic-releases)
+runs on main. Check the Actions result and the published digest after integrating a plugin change.
 
-## Release one plugin
+## Automatic plugin releases
 
-- For a release, update the chosen plugin's package and manifest versions together. Use a fresh stable
-  `major.minor.patch` greater than the previous release of that plugin. Keep its ID and API pin independent
-  of its release number. Leave siblings untouched. Rebuild from the verified main commit.
-- Follow the plugin's acceptance checklist. Preserve a copy of the checked ZIP and its SHA-256 outside the
-  worktree. When publishing a release, target that exact commit with tag `<manifest-id>-v<version>`,
-  short release notes and one asset named `orbit-plugin.zip`. Never replace a published tag or asset.
-  Use a newer version for corrections. A docs-only change needs no release.
-- Compare the GitHub asset digest with the checked ZIP. Use that exact public release URL in a disposable
-  Orbit profile. Verify install, both entry points, permissions, update and rollback where applicable.
-  Record separately what was tested offline, published, installed and verified live. Never claim live
-  connector acceptance from a preview. Keep the installed app and real user profile untouched.
+- Add a complete directory under `plugins/` using a lowercase folder name. Match the manifest and package
+  versions. Supply a frozen pnpm lockfile and the five verification scripts listed in the README. Register
+  an official listing separately in Orbit after publisher and capability review.
+- The first release uses the plugin’s version. For ordinary patches leave both version fields alone.
+  For a deliberate larger bump set both higher than the latest published version of that ID. The tick
+  stamps the candidate in its checkout. Never push generated versions, tags or archives from a normal build.
+- Keep the plugin’s acceptance checklist. Verify the public ZIP digest, install, both entry points,
+  permissions and any applicable update and rollback in a disposable Orbit profile. Keep the installed app
+  and real profile untouched. Report offline, published, installed and live results separately. A green
+  workflow does not establish live connector acceptance. Never replace a published tag or asset.
+- For release tooling changes run `node --test scripts/*.test.mjs`, lint both workflows and verify
+  a stamped build in a disposable checkout. Use the manual dry run on main to check the hosted path.
+  Keep PRs, builds and tests read-only. Only the separate publish job may write releases.
