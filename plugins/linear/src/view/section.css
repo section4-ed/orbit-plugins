@@ -110,3 +110,11 @@
   .issue-title { font-size: 13px; }
   .detail { margin-left: 5px; padding: 8px 12px; }
 }
+
+.stack-window { position: relative; }
+.stack-project, .stack-body, .stack-part { position: absolute; inset-inline: 0; }
+.stack-body { bottom: 0; padding-bottom: 0; }
+.stack-part { display: flow-root; inset-inline: 26px 2px; }
+@media (max-width: 530px) {
+  .stack-part { inset-inline: 0; }
+}

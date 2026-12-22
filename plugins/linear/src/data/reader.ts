@@ -65,7 +65,7 @@ async function allPages<T>(
 }
 
 /** Rows have been normalized by the L1 parsers, including a stable field order. */
-function distinct<T extends { id: string; key: string }>(rows: T[]): T[] {
+export function distinct<T extends { id: string; key: string }>(rows: T[]): T[] {
   const ids = new Map<string, T>()
   const keys = new Set<string>()
   for (const row of rows) {

@@ -1,3 +1,5 @@
+import { projectCache } from '../data/cache'
+import { isRecord } from '../data/parse'
 import type { ConnectionChange } from '../../sdk/orbit-projects-v0.0.2'
 import { trustedComposer } from './launch'
 import { createModel } from '../view/state'
@@ -9,12 +11,21 @@ import { createRecords } from './records'
 export async function createView(api: ProjectsApi, kind: 'tab' | 'action', signal: AbortSignal,
   fail: (message: string, reason?: 'revoked') => void, replacing: () => void) {
   const revoke = () => fail('Linear access is unavailable.', 'revoked')
-  const { connection, channel, reader, provider, canChange } = await connectReader(api, revoke, signal)
+  const { connection: { viewCache, ...connection }, channel, reader, provider, canChange, canCache } = await connectReader(api, revoke, signal)
   signal.throwIfAborted()
   const sessionRef = kind === 'action' ? connection.sessionRef : undefined
   if (kind === 'action' && !sessionRef) throw new Error('Missing session.')
   const records = createRecords(channel, connection, () => fail('Changes could not be saved. Reopen the Linear tab to load the latest links.'))
+  // Keep optional cache writes off the provider queue, with at most one IPC in flight.
+  let writing = Promise.resolve()
+  const cache = kind === 'tab' && canCache
+    ? projectCache(reader.identity, isRecord(viewCache) ? viewCache : {}, (key, value) => {
+      writing = writing.then(async () => {
+        if (!signal.aborted) await channel.call('cache', { key, value })
+      }).catch(() => { /* Eviction or a failed write costs only the next cache hit. */ })
+    }) : undefined
   const model = createModel({
+    ...(cache && { cache }),
     reader, sessions: connection.sessions, ...records,
     async syncCards() { await cards.refresh() },
     async openSession(ref, returnKey) {

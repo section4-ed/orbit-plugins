@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from 'react'
 import type { ConnectionChange, ConnectionProvider } from '../../sdk/orbit-projects-v0.0.2'
 import { ChevronDown, RotateCw, Search, X } from 'lucide-react'
-import { Counts, ProjectSection } from './ProjectSection'
+import { Counts } from './ProjectSection'
 import { ProjectPicker, type Choice } from './ProjectPicker'
-import { captureAnchor, findSessionNavigation, restoreAnchor, sessionNavigationSelector, type Anchor } from './scroll'
+import type { Anchor } from './scroll'
+import type { StackSection } from './stackLayout'
+import { ProjectStack } from './ProjectStack'
 
 export type Jump = { projectId: string, issueId: string }
 
-type Section = Omit<ComponentProps<typeof ProjectSection>, 'now' | 'all' | 'jump' | 'query'>
 export type Positions = { normal: Anchor | null, search: Anchor | null, focusAnchor?: Anchor | undefined, appliedJump?: Jump | undefined }
 export type MonitorProps = Omit<ComponentProps<typeof ProjectPicker>, 'dismiss'> & {
-  sections: Section[]
+  sections: StackSection[]
   connection: {
     provider: ConnectionProvider
     change?: (() => Promise<ConnectionChange>) | undefined
@@ -73,13 +74,9 @@ export function Monitor(props: MonitorProps) {
   const { sections, query, all, jump, includeActive, positions, saveAnchor, initialProgress } = props
   const [changing, setChanging] = useState(false)
   const [picking, setPicking] = useState(false)
-  const [now, setNow] = useState(Date.now)
   const dropdown = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const restored = useRef<number | null>(null)
-  const searching = !!query.trim()
   const menuId = useId()
   const { identity, projects } = props.catalog
   const count = projects.length
@@ -93,11 +90,6 @@ export function Monitor(props: MonitorProps) {
     ({ working:sum.working + counts.working, waiting:sum.waiting + counts.waiting }), { working:0, waiting:0 })
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
     if (!picking) return
     function closeOutside(event: PointerEvent) {
       if (!dropdown.current?.contains(event.target as Node)) setPicking(false)
@@ -105,41 +97,6 @@ export function Monitor(props: MonitorProps) {
     document.addEventListener('pointerdown', closeOutside)
     return () => document.removeEventListener('pointerdown', closeOutside)
   }, [picking])
-
-  function record(anchor: Anchor) {
-    if (searching) positions.search = anchor
-    else {
-      positions.normal = anchor
-      saveAnchor(anchor)
-    }
-  }
-
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el) return
-    const anchor = searching ? positions.search : positions.normal
-    if (!searching && jump && jump !== positions.appliedJump) {
-      const target = { ...jump, offset:-4, top:0 }
-      if (restoreAnchor(el, target)) {
-        positions.appliedJump = jump
-        record({ ...target, top:el.scrollTop })
-      }
-    } else if (anchor) restoreAnchor(el, anchor)
-    else el.scrollTop = 0
-    if (!jump) positions.appliedJump = undefined
-    restored.current = el.scrollTop
-    if (positions.focusAnchor) {
-      const action = findSessionNavigation(el, positions.focusAnchor)
-      // A pending issue page renders an interim card outside its issue. React
-      // replaces that node when the tree arrives, taking focus with it.
-      const section = sections.find(item => item.project.id === positions.focusAnchor?.projectId)
-      const interim = positions.focusAnchor.issueId && !action?.closest('[data-issue-id]') && section?.loading
-      if (action && !interim) {
-        action.focus({preventScroll:true})
-        positions.focusAnchor = undefined
-      }
-    }
-  }, [sections, query, all, jump, positions])
 
   // Stable actions keep the one-second activity clock out of the project picker.
   const close = useCallback(() => { setPicking(false); toggle.current?.focus() }, [])
@@ -167,7 +124,8 @@ export function Monitor(props: MonitorProps) {
           </div>}
         </div>
         <Counts {...total}/>
-        <button type="button" title="Sync now" aria-label="Sync now" className="sync"
+        <button type="button" title={props.refreshing ? 'Refreshing Linear…' : 'Sync now'} aria-label="Sync now"
+          aria-busy={props.refreshing} className="sync"
           disabled={props.refreshing} onClick={props.refresh}><RotateCw size={16} aria-hidden/></button>
       </div>
       <ConnectionStatus identity={identity} workspace={workspace} connection={props.connection} changing={changing} setChanging={setChanging}/>
@@ -190,20 +148,7 @@ export function Monitor(props: MonitorProps) {
         <label><input type="checkbox" checked={all} onChange={e => props.setAll(e.target.checked)}/>All issues</label>
       </div>
     </header>
-    <div className="stack-scroll" {...locked} ref={scroller} onScroll={event => {
-      const root = event.currentTarget
-      if (restored.current === root.scrollTop) return
-      restored.current = null
-      const anchor = captureAnchor(root)
-      if (anchor) record(anchor)
-    }} onClickCapture={event => {
-      const action = (event.target as Element).closest<HTMLElement>(sessionNavigationSelector)
-      if (!action) return
-      const anchor = captureAnchor(event.currentTarget, action)
-      if (anchor) { positions.focusAnchor = anchor; record(anchor) }
-    }}>
-      {sections.map(section => <ProjectSection key={section.project.id} {...section} all={all} query={query} now={now}
-        jump={jump?.projectId === section.project.id ? jump.issueId : null}/>)}
+    <ProjectStack sections={sections} query={query} all={all} jump={jump} positions={positions} saveAnchor={saveAnchor} locked={locked}>
       {sections.length === 0 && (canBrowse
         ? <div className="stack-empty discovery">
             <strong>{count} {count === 1 ? 'project' : 'projects'} available</strong>
@@ -221,7 +166,6 @@ export function Monitor(props: MonitorProps) {
           : props.refreshing && <div className="stack-empty" role="status">
               Loading Linear projects…{initialProgress > 0 && ` ${initialProgress} found so far.`}
             </div>)}
-      {sections.length > 0 && searching && <div className="stack-empty no-results" role="status">No matches</div>}
-    </div>
+    </ProjectStack>
   </div>
 }

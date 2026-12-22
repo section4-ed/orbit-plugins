@@ -1,3 +1,4 @@
+import { refreshInterval, type ProjectCache } from './cache'
 import { isUuid } from './parse'
 import { LinearReadError, loadCatalog, loadProject } from './reader'
 import type { Reader } from './reader'
@@ -41,7 +42,6 @@ type Generation = {
   projectReads: Map<string, Promise<void>>
 }
 
-const refreshInterval = 300_000
 const emptyPage: ProjectPage = { tree: null, updatedAt: null, loading: false, error: null, retryProject: null }
 
 function generation(reader: Reader): Generation {
@@ -52,16 +52,18 @@ function readMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Could not read Linear. Try again.'
 }
 
-export function createProjectController(reader: Reader, progress?: (count: number) => void): ProjectController {
+export function createProjectController(reader: Reader, progress?: (count: number) => void, cache?: ProjectCache): ProjectController {
   const listeners = new Set<() => void>()
   const pages = new Map<string, ProjectPage>()
   let current = generation(reader)
-  let allowed = new Set<string>()
+  const initial = cache?.catalog()
+  let allowed = new Set(initial?.value.projects.map(project => project.id))
   let displayed = new Set<string>()
-  let timer: ReturnType<typeof setInterval> | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let refreshAt = initial ? initial.time + refreshInterval : 0
   let disposed = false
   let snapshot: ProjectSnapshot = {
-    catalog: null, catalogLoading: false, catalogError: null, pages: new Map(),
+    catalog: initial?.value ?? null, catalogLoading: false, catalogError: null, pages: new Map(),
     selectedProject: null, visible: false, denied: false,
   }
 
@@ -79,7 +81,7 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
     current.abort.abort()
     current = generation(replacement)
     for (const [id, page] of pages) {
-      if (page.loading) pages.set(id, { ...page, loading: false })
+      if (page.loading) pages.set(id, { ...page, loading: false, retryProject: id })
     }
   }
 
@@ -88,17 +90,24 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
   }
 
   function stopTimer() {
-    clearInterval(timer)
+    clearTimeout(timer)
     timer = undefined
   }
 
   function startTimer() {
-    if (timer === undefined) timer = setInterval(() => { void refresh() }, refreshInterval)
+    stopTimer()
+    timer = setTimeout(() => {
+      if (current.catalogRead) {
+        refreshAt = Date.now() + refreshInterval
+        startTimer()
+      } else void refresh()
+    }, Math.max(0, refreshAt - Date.now()))
   }
 
   function deny(error: LinearReadError) {
     invalidate()
     stopTimer()
+    cache = undefined
     pages.clear()
     allowed.clear()
     publish({
@@ -122,17 +131,22 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
     try {
       const tree = await loadProject(displayedReader, id, source.abort.signal)
       if (!accept(source)) return
-      if (displayed.has(id)) pages.set(id, { ...emptyPage, tree, updatedAt: new Date().toISOString() })
-      else pages.set(id, { ...prior, loading: false })
+      if (displayed.has(id)) {
+        const now = Date.now()
+        pages.set(id, { ...emptyPage, tree, updatedAt: new Date(now).toISOString() })
+        cache?.savePage(id, tree, now)
+      } else pages.delete(id)
     } catch (error) {
       if (!accept(source)) return
       if (error instanceof LinearReadError && error.kind === 'denied') {
         deny(error)
         return
       }
-      pages.set(id, !removed && displayed.has(id)
-        ? { ...prior, loading: false, error: readMessage(error), retryProject: id }
-        : { ...prior, loading: false })
+      const missing = error instanceof LinearReadError && error.kind === 'missing'
+      if (missing) cache?.forget(id)
+      if (!displayed.has(id)) pages.delete(id)
+      else pages.set(id, removed ? { ...prior, loading: false }
+        : { ...(missing ? emptyPage : prior), loading: false, error: readMessage(error), retryProject: id })
     } finally {
       if (accept(source)) {
         source.projectReads.delete(id)
@@ -142,6 +156,11 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
         }
       }
     }
+  }
+
+  function needsPage(id: string) {
+    const page = pages.get(id)
+    return !page?.updatedAt || page.retryProject !== null || Date.parse(page.updatedAt) + refreshInterval <= Date.now()
   }
 
   function retry(id: string): Promise<void> {
@@ -165,7 +184,8 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
     return pending
   }
 
-  async function readCatalog(source: Generation) {
+  async function readCatalog(source: Generation, started: number) {
+    const firstList = !snapshot.catalog
     let catalogRefreshed = false
     try {
       // Report progress on first load, but never treat partial pages as the verified catalog.
@@ -173,7 +193,10 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
         if (accept(source) && !snapshot.catalog) progress?.(projectsRead)
       })
       if (!accept(source)) return
+      const previous = allowed
       allowed = new Set(catalog.projects.map(project => project.id))
+      for (const id of previous) if (!allowed.has(id)) cache?.forget(id)
+      cache?.saveCatalog(catalog, started)
       for (const id of pages.keys()) {
         if (!allowed.has(id)) pages.delete(id)
       }
@@ -193,7 +216,7 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
     if (!accept(source)) return
     const toLoad = [...displayed].filter(id => {
       const page = pages.get(id)
-      return catalogRefreshed || !page?.tree || page.error !== null
+      return catalogRefreshed ? !firstList || needsPage(id) : !page?.tree || page.error !== null
     })
     await Promise.all(toLoad.map(retry))
   }
@@ -203,7 +226,11 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
     if (current.catalogRead) return current.catalogRead
     invalidate()
     const source = current
-    const pending = Promise.resolve().then(() => readCatalog(source))
+    const started = Date.now()
+    refreshAt = started + refreshInterval
+    startTimer()
+    // Start discovery before subscribers fill the reader with linked issue lookups.
+    const pending = readCatalog(source, started)
     source.catalogRead = pending
     publish({ catalogLoading: true, catalogError: null })
     return pending
@@ -221,12 +248,19 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
       const added = [...next].filter(id => !displayed.has(id))
       if (added.length === 0 && [...displayed].every(id => next.has(id))) return
       displayed = next
+      for (const id of pages.keys()) if (!next.has(id) && !current.projectReads.has(id)) pages.delete(id)
+      for (const id of added) {
+        if (!allowed.has(id) || pages.has(id)) continue
+        const saved = cache?.page(id)
+        if (saved) pages.set(id, { ...emptyPage, tree: saved.value, updatedAt: new Date(saved.time).toISOString() })
+      }
       publish()
-      for (const id of added) void retry(id)
+      for (const id of added) if (needsPage(id)) void retry(id)
     },
     setVisible(visible) {
       if (disposed || snapshot.visible === visible) return
       if (!visible) {
+        if (snapshot.catalogLoading) refreshAt = 0
         invalidate()
         stopTimer()
         publish({ visible: false, catalogLoading: false })
@@ -234,9 +268,11 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
       }
       snapshot = { ...snapshot, visible: true }
       if (snapshot.denied) publish()
+      else if (!snapshot.catalog || snapshot.catalogError || Date.now() >= refreshAt) void refresh()
       else {
         startTimer()
-        void refresh()
+        publish()
+        for (const id of displayed) if (needsPage(id)) void retry(id)
       }
     },
     select(id) {
@@ -249,6 +285,7 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
     retry,
     switchReader(next) {
       if (disposed || current.reader === next) return
+      cache = undefined
       invalidate(next)
       pages.clear()
       allowed.clear()
@@ -256,10 +293,7 @@ export function createProjectController(reader: Reader, progress?: (count: numbe
       publish({
         catalog: null, catalogLoading: false, catalogError: null, selectedProject: null, denied: false,
       })
-      if (snapshot.visible) {
-        startTimer()
-        void refresh()
-      }
+      if (snapshot.visible) void refresh()
     },
     dispose() {
       disposed = true

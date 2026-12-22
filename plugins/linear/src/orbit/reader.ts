@@ -11,6 +11,7 @@ export type Connection = {
   sessionRef?: string
   returnKey?: string
   book: LinkBook
+  viewCache?: unknown
   preferences?: unknown
   anchor?: unknown
   revision: number
@@ -81,5 +82,6 @@ export async function connectReader(api: ProjectsApi, revoke: () => void, signal
     },
   }
   const canChange = Array.isArray(connection.capabilities) && connection.capabilities.includes('connections.change')
-  return { connection, channel, reader, provider, canChange }
+  const canCache = Array.isArray(connection.capabilities) && connection.capabilities.includes('view.cache')
+  return { connection, channel, reader, provider, canChange, canCache }
 }

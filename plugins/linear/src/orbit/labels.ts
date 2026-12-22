@@ -1,3 +1,4 @@
+import { isRestored } from '../data/cache'
 import type { ProjectsModel } from '../view/state'
 import type { ProjectsApi } from './reader'
 
@@ -8,12 +9,12 @@ export function publishLabels(api: ProjectsApi, model: ProjectsModel, sessionRef
   let pending = Promise.resolve()
   function update() {
     const state = model.getSnapshot()
-    if (stopped || state.denied || !state.homeCatalog) return
+    if (stopped || document.hidden || state.denied || !state.homeCatalog) return
     const labels = [...state.placement.byRoot].flatMap(([ref, {issue, projectId}]) => {
       if (sessionRef && ref !== sessionRef) return []
       if (issue) {
         const {key, url, status} = issue
-        return [{ref, text:key, ...(url && {reference:{key, url, status, collapseLeadingKey:true}})}]
+        return [{ref, text:key, ...(url && !isRestored(issue) && {reference:{key, url, status, collapseLeadingKey:true}})}]
       }
       const name = state.homeCatalog?.projects.find(project => project.id === projectId)?.name
       return name ? [{ref, text:name.replace(/[<>\p{Cc}\p{Cf}]/gu, '').slice(0,80).trim()}] : []
@@ -22,13 +23,23 @@ export function publishLabels(api: ProjectsApi, model: ProjectsModel, sessionRef
     if (key === last) return
     last = key
     pending = pending.then(async () => {
-      if (!stopped && key === last) await api.call('labels', {labels})
+      if (stopped || key !== last) return
+      if (document.hidden) last = ''
+      else await api.call('labels', {labels})
     }).catch(() => { if (key === last) last = '' })
   }
   // Renew unchanged publications before the host expires their short-lived references.
-  const renew = setInterval(() => { last = ''; update() }, 240_000)
+  let renew: ReturnType<typeof setInterval> | undefined
+  function visibility() {
+    clearInterval(renew)
+    if (!document.hidden) {
+      renew = setInterval(() => { last = ''; update() }, 240_000)
+      update()
+    } else last = ''
+  }
+  document.addEventListener('visibilitychange', visibility)
   const unsubscribe = model.subscribe(update)
-  update()
+  visibility()
   return {
     async flush() {
       await pending
@@ -39,6 +50,11 @@ export function publishLabels(api: ProjectsApi, model: ProjectsModel, sessionRef
         if (!last && !stopped) throw new Error('Could not update Home.')
       }
     },
-    dispose() { stopped = true; clearInterval(renew); unsubscribe() },
+    dispose() {
+      document.removeEventListener('visibilitychange', visibility)
+      stopped = true
+      clearInterval(renew)
+      unsubscribe()
+    },
   }
 }

@@ -1,3 +1,4 @@
+import { isRestored, type ProjectCache } from '../data/cache'
 import { applyLinkEdit, inferLinks, linkEntry } from '../links/book'
 import { detectCandidates, type CandidateSource } from '../links/candidates'
 import { collectMatchEvidence, place, type FreshPage } from '../links/placement'
@@ -19,6 +20,7 @@ export type Target = { account: Identity; projectId: string; issueId?: string }
 
 export type Services = {
   reader: Reader
+  cache?: ProjectCache
   sessions: Snapshot
   book: LinkBook
   preferences: {
@@ -63,7 +65,7 @@ export function createModel(services: Services) {
     projectsRead = count
     snapshot = { ...snapshot, monitor: { ...snapshot.monitor, initialProgress: count } }
     for (const listener of listeners) listener()
-  })
+  }, services.cache)
   const listeners = new Set<() => void>()
   const verified = new Map<string, IssueMatch | null>()
   const wrappers = new WeakMap<ProjectTree, FreshPage>()
@@ -185,7 +187,7 @@ export function createModel(services: Services) {
     const ids = current?.primary ? [current.primary, ...current.related] : current?.related ?? []
     const pinned = prefs.pins.flatMap(id => [...controller.getSnapshot().pages.get(id)?.tree?.byId.values() ?? []]
       .map(branch => branch.issue)
-      .filter(issue => !verified.has(issue.id) || verified.get(issue.id)?.projectId === id))
+      .filter(issue => !isRestored(issue) && (!verified.has(issue.id) || verified.get(issue.id)?.projectId === id)))
     const siblings = new AbortController()
     const [catalog, matches, found] = await read(s => Promise.all([
       loadCatalog(reader, s),
@@ -239,6 +241,7 @@ export function createModel(services: Services) {
   }
 
   function reconcile() {
+    if (!sessions.families.length) return place(sessions, book, [])
     const current = controller.getSnapshot()
     const pages: FreshPage[] = []
     for (const { tree } of current.pages.values()) {
@@ -257,7 +260,7 @@ export function createModel(services: Services) {
       const exactMatches = [...verified.values()].filter(issue => issue !== null)
       const result = inferLinks(sessions, book, {
         identity,
-        pinnedMatches: matches.filter(issue => issue.projectId && pinned.has(issue.projectId)
+        pinnedMatches: matches.filter(issue => !isRestored(issue) && issue.projectId && pinned.has(issue.projectId)
           && current.pages.get(issue.projectId)?.tree?.byId.has(issue.id)),
         verifiedMatches: exactMatches,
         settledKeys,
@@ -274,7 +277,7 @@ export function createModel(services: Services) {
   }
 
   function shownTree(tree: ProjectTree | null, projectId: string) {
-    if (!tree) return null
+    if (!tree || !verified.size) return tree
     const visible = [...tree.byId.values()].map(branch => branch.issue).filter(issue => {
       const match = verified.get(issue.id)
       return match === undefined || match?.projectId === projectId
@@ -345,7 +348,23 @@ export function createModel(services: Services) {
   }
 
   function external(url: string) {
-    if (verifyIssueUrl(url, identity)) void runAction(() => services.openExternal(url))
+    if (!verifyIssueUrl(url, identity)) return
+    void runAction(async () => {
+      // A cached URL is not evidence in this activation. Verify just that issue
+      // on demand before asking Orbit to consume the user's gesture.
+      for (const { tree } of controller.getSnapshot().pages.values()) {
+        if (!tree) continue
+        for (const { issue } of tree.byId.values()) {
+          if (issue.url !== url || !isRestored(issue)) continue
+          // Leave time to cross the bridge before the preload's 15-second gesture expires.
+          const deadline = performance.now() + 14_000
+          const [fresh] = await read(s => resolve(reader, [issue.id], s))
+          if (performance.now() >= deadline || fresh?.url !== url) throw new Error('The issue destination changed.')
+          return services.openExternal(url)
+        }
+      }
+      return services.openExternal(url)
+    })
   }
 
   function start(projectId: string, issueId?: string) {
@@ -388,7 +407,8 @@ export function createModel(services: Services) {
       setIncludeActive: value => changePrefs({ includeActive: value }),
       filters: prefs.filters, setFilters: value => changePrefs({ filters: value }), pins: prefs.pins,
       running: placement.working, lookup: lookupIssues, choose, positions, saveAnchor, jump,
-      refresh: () => { void refresh() }, refreshing: current.catalogLoading || (!catalog && !current.catalogError),
+      refresh: () => { void refresh() }, refreshing: current.catalogLoading || (!catalog && !current.catalogError)
+        || [...current.pages.values()].some(page => page.loading),
       initialProgress: catalog ? null : projectsRead, catalogFailed: !!current.catalogError,
     }
     return {
@@ -397,7 +417,15 @@ export function createModel(services: Services) {
     }
   }
 
+  // Include active links in the first paint even when their projects are unpinned.
+  // Keep only projects still visible after matching against the current sessions.
+  if (services.cache && controller.getSnapshot().catalog) {
+    const auto = prefs.includeActive && sessions.families.some(family =>
+      (family.activity === 'working' || family.activity === 'waiting') && linkEntry(book, family.root))
+    controller.setDisplayed(auto ? [...prefs.pins, ...services.cache.projectIds] : prefs.pins)
+  }
   let snapshot = makeSnapshot()
+  controller.setDisplayed(snapshot.monitor.sections.map(({ project }) => project.id))
   function rebuild() {
     if (disposed) return
     snapshot = makeSnapshot()
@@ -437,8 +465,8 @@ export function createModel(services: Services) {
       paused = !visible
       if (!visible) {
         access.abort()
+        for (const id of resolving.keys()) attemptedIds.delete(id)
         resolving.clear()
-        attemptedIds.clear()
       } else access = new AbortController()
       controller.setVisible(visible)
     },

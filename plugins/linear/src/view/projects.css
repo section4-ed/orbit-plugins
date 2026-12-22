@@ -40,6 +40,11 @@
 }
 .monitor-line .counts { font-size: 13px; gap: 14px; }
 .sync { width: 28px; height: 28px; border-radius: 7px; justify-content: center; }
+.sync[aria-busy="true"] { color: var(--text); background: var(--chip); cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  .sync[aria-busy="true"] > svg { animation: linear-sync 1s linear infinite; }
+}
+@keyframes linear-sync { to { transform: rotate(360deg); } }
 .sync:hover { color: var(--text); background: var(--chip); }
 .linear-connection {
   display: flex;

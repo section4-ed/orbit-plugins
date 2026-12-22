@@ -268,3 +268,56 @@ it('defers background saves during selection and coalesces them when the account
     revision: 0, preferences: defaults([sampleProjectIds.reporting]),
   }))
 })
+
+it('measures a new guest after switching pages vs a retained guest', async () => {
+  const api = host()
+  const counts = () => api.call.mock.calls.filter(([method]) => method === 'read').length
+  const view = render(<OrbitView api={api} kind="tab"/>)
+  await screen.findByRole('button', {name:'Migrate endpoints'})
+  await act(async () => {})
+  const first = counts()
+  expect(first).toBeGreaterThan(0)
+  const visibility = vi.spyOn(document, 'visibilityState', 'get')
+  try {
+    for (const state of ['hidden','visible'] as const) {
+      visibility.mockReturnValue(state)
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    }
+    const retained = counts() - first
+    view.unmount()
+    render(<OrbitView api={api} kind="tab"/>)
+    await screen.findByRole('button', {name:'Migrate endpoints'})
+    await act(async () => {})
+    const recreated = counts() - first - retained
+    expect(recreated).toBe(first)
+    expect(retained).toBe(0)
+  } finally { visibility.mockRestore() }
+})
+
+it('keeps Sync now busy until the last visible issue page settles', async () => {
+  const api = host()
+  const original = api.call.getMockImplementation()!
+  const view = render(<OrbitView api={api} kind="tab"/>)
+  const button = await screen.findByRole('button', {name:'Sync now'})
+  await waitFor(() => expect(button).toBeEnabled())
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  let blocked = false
+  api.call.mockImplementation(async (method, input) => {
+    const request = input as ReadRequest
+    if (method === 'read' && request.operation === 'list_issues' && 'project' in request.args && request.args.cursor) {
+      blocked = true
+      await pending
+    }
+    return original(method, input)
+  })
+  fireEvent.click(button)
+  await waitFor(() => expect(blocked).toBe(true))
+  expect(button).toHaveAttribute('aria-busy','true')
+  expect(button).toBeDisabled()
+  expect(screen.getByRole('button', {name:'Migrate endpoints'})).toBeVisible()
+  release()
+  await waitFor(() => expect(button).toBeEnabled())
+  expect(button).toHaveAttribute('aria-busy','false')
+  view.unmount()
+})

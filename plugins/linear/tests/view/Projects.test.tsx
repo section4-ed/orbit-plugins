@@ -227,3 +227,18 @@ it('reports each catalog page without reconciling session links again', async ()
   expect([...progress.keys()]).toEqual([0, 2, 4])
   expect(new Set(progress.values()).size).toBe(1)
 })
+
+it('returns to a loaded view without another provider read and keeps manual sync live', async () => {
+  const { model, reads } = setup()
+  model.setVisible(true)
+  await model.refresh()
+  const first = reads.getSnapshot().counts
+  expect(first.projects).toBeGreaterThan(0)
+  expect(first.resolve).toBeGreaterThan(0)
+  model.setVisible(false)
+  model.setVisible(true)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(reads.getSnapshot().counts).toBe(first)
+  await model.refresh()
+  expect(reads.getSnapshot().counts.total).toBe(first.total * 2)
+})

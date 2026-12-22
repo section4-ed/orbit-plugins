@@ -336,3 +336,16 @@ it('updates the open Projects picker when a delayed issue arrives', async () => 
   expect(screen.getByRole('combobox', { name: 'Find a project or issue' })).toBe(input)
   expect(input).toHaveValue('ENG-9')
 })
+
+it('switches from Linear to Home and back with the same data', async () => {
+  const reads = createSampleReads()
+  render(<Preview reads={reads}/>)
+  await screen.findByRole('button', { name: 'Migrate endpoints' })
+  await act(async () => {})
+  const first = reads.getSnapshot().counts
+  fireEvent.click(screen.getByRole('button', {name:'Home'}))
+  fireEvent.click(screen.getByRole('button', {name:'Linear'}))
+  expect(await screen.findByRole('button', { name: 'Migrate endpoints' })).toBeVisible()
+  await act(async () => {})
+  expect(reads.getSnapshot().counts).toBe(first)
+})

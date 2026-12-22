@@ -27,6 +27,22 @@ If the list looks empty, check the connected workspace and team permissions, the
 In the picker, clear **My projects** and **Working sessions** to see the whole list. If a refresh fails,
 **Retry** requests the list again. The last successful list stays visible until access changes.
 
+## Returning to Linear
+
+After Orbit verifies your account, Linear can show recently loaded projects and issues immediately.
+On hosts with `view.cache`, switching pages releases the view and keeps a bounded snapshot in memory.
+Orbit shares an 8 MiB budget across plugins and expires entries after 15 minutes. The snapshot holds
+project names, identifiers, filter flags and issue rows. Descriptions, comments and session cards stay
+out of it. Older hosts load the lists again.
+
+Linear reuses complete results for five minutes and fills in missing projects separately. Older results
+can stay visible while the tab refreshes. Linked tickets are verified again for Home. Click the circular
+**Sync now** arrow to request fresh results at any time. The arrow shows when a refresh is in progress.
+The connector reads complete pages for a project refresh. Switching away stops refresh work.
+
+Large stacks render the rows near the viewport. Search still covers the loaded stack, including rows
+outside the viewport.
+
 ## Run the preview
 
 Run the commands in this guide from `plugins/linear/`. Use Node 24 and pnpm 9.15.4. With mise, select Node 24 for this shell with `export PATH="$(mise where node@24)/bin:$PATH"`.
