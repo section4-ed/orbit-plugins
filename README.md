@@ -22,6 +22,12 @@ Open [Linear](http://127.0.0.1:4173/) or [Home](http://127.0.0.1:4173/#home). Th
 
 See the [Linear guide](plugins/linear/README.md) for tests, packaging and permissions.
 
+## [Mission Control](plugins/mission-control/)
+
+See every Orbit session as a satellite, with a flight list, a live multiplier, fuel and a daily points goal. See the [Mission Control guide](plugins/mission-control/README.md) for the preview and checks.
+
+![Mission Control in dark mode, with sessions in orbit and the flight list beside them](plugins/mission-control/docs/mission-control-dark.png)
+
 ## Verify a plugin
 
 Use Node 24.15.0 or later within Node 24, pnpm 9.15.4, zip and unzip. Set `ORBIT` to the absolute path of a matching

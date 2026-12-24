@@ -1,0 +1,89 @@
+{
+  "name": "linear",
+  "origin": "https://linear.app",
+  "path": "issue",
+  "workspace": "get_workspace",
+  "user": "get_user",
+  "lookup": "get_issue",
+  "operations": [
+    {
+      "name": "get_workspace",
+      "variants": [
+        {
+          "args": {},
+          "fields": [
+            "id",
+            "url"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "get_user",
+      "variants": [
+        {
+          "args": {
+            "query": {
+              "const": "me"
+            }
+          },
+          "fields": [
+            "id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "get_issue",
+      "variants": [
+        {
+          "args": {
+            "id": {
+              "format": "uuid"
+            },
+            "fields": {
+              "const": [
+                "uuid"
+              ]
+            }
+          },
+          "fields": [
+            "uuid"
+          ],
+          "claude": {
+            "tool": "RetrieveEntities",
+            "args": {
+              "entities": [
+                {
+                  "type": "Issue",
+                  "id": "$id"
+                }
+              ],
+              "selectByType": {
+                "Issue": {
+                  "id": true
+                }
+              }
+            },
+            "rows": "entities",
+            "map": {
+              "uuid": "id"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "claude": {
+    "endpoint": "https://mcp.linear.app/mcp",
+    "tool": "GetCurrentUser",
+    "args": {
+      "select": {
+        "id": true,
+        "organization": true
+      }
+    },
+    "user": "user",
+    "workspace": "user.organization"
+  }
+}

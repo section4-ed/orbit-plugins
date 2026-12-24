@@ -1,0 +1,164 @@
+/* The flight list: every satellite on the field as a row, most urgent first, a wait's question open under its row. It
+   fills the height it is given, its rows scrolling under its head. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--padding-lg);
+  padding: var(--padding-lg);
+  border: var(--border-width-thin) solid var(--border-disabled);
+  border-radius: var(--border-radius-md);
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding-right: var(--padding-sm);
+}
+
+.scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: var(--padding-sm);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--gap-lg);
+  flex-wrap: wrap;
+  row-gap: var(--gap-sm);
+}
+
+.head h2 {
+  white-space: nowrap;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--padding-sm);
+  padding: var(--padding-sm);
+  border-bottom: var(--border-width-thin) solid var(--border-disabled);
+}
+
+/* The row the leader line starts from. */
+.row[data-leader] {
+  background: var(--bg-interactive-ghost-hover);
+}
+
+/* Its state's shape, its words and marks, its burn at the right. */
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--padding-sm);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  padding-top: 2px;
+  color: var(--status-working);
+}
+
+.row[data-phase='decaying'] .icon {
+  color: var(--status-needs-you);
+}
+
+.row[data-phase='crashing'] .icon,
+.row[data-phase='crashed'] .icon,
+
+.row[data-phase='landed'] .icon {
+  color: var(--status-recent);
+}
+
+.row[data-phase='dormant'] .icon {
+  color: var(--status-previous);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  min-width: 0;
+}
+
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-sm);
+}
+
+/* The provider's mark, level with the first line of the words beside it. */
+.badge {
+  display: inline-flex;
+  flex: none;
+  padding-top: 3px;
+}
+
+/* A working row's latest step, one line. */
+.step {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What it burns, at the row's right. */
+.burn {
+  flex: none;
+  padding-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The list's keys, quiet at its foot. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-xs) var(--gap-md);
+  margin: 0;
+}
+
+.key {
+  font: inherit;
+  padding: 0 var(--padding-xs);
+  border: var(--border-width-thin) solid var(--border-disabled);
+  border-radius: var(--border-radius-2xs);
+  color: var(--fg-secondary);
+}
+
+.link:hover .title {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: var(--border-width-thick) solid var(--border-input-controls-primary-focus);
+  outline-offset: var(--border-width-thick);
+  border-radius: var(--border-radius-2xs);
+}

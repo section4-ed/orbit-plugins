@@ -1,0 +1,4 @@
+{
+  "summary": "Watch every session as a satellite around you, with a live multiplier, fuel and a daily points goal.",
+  "description": "Mission Control shows each Orbit session as a satellite. Working sessions circle, a session waiting on you spirals in toward you, and a finished one lands on the outer ring.\n\nThe list beside the field follows the same sessions, with a lead line to each satellite. Move with J and K, jump to the next wait with W and open a session with Enter.\n\nPoints build while the tab is open: time sessions spend working, times the multiplier for how many work at once, less time they wait on you. Set a daily goal and see your best day. Fuel shows what your sessions burn per hour. Sounds are off until you turn them on.\n\nOrbit's plugin API currently grants session cards only with a connector, so this plugin asks for Linear access. It never reads Linear data."
+}

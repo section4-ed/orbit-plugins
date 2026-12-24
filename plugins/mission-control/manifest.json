@@ -1,0 +1,12 @@
+{
+  "id": "mission-control",
+  "name": "Mission Control",
+  "version": "0.1.0",
+  "orbitApi": "0.0.2",
+  "view": "view.js",
+  "grants": ["sessions.cardData", "sessions.interactive", "connectors.read:provider-reads"],
+  "contributes": {
+    "tabs": [{ "id": "mission-control", "label": "Mission Control" }],
+    "home.sessionActions": [{ "id": "show-in-orbit", "label": "Show in Mission Control" }]
+  }
+}
