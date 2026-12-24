@@ -1,4 +1,5 @@
-import { useEffect, useSyncExternalStore, type ReactElement } from 'react'
+import { useEffect, useMemo, useSyncExternalStore, type ReactElement } from 'react'
+import { LiveCards } from './ProjectSection'
 import { Monitor, type MonitorProps } from './Monitor'
 import type { ProjectsModel } from './state'
 import './projects.css'
@@ -22,10 +23,23 @@ export function Projects({ model, edit, lookup, connection }: {
     }
   }, [model])
 
+  const withEditor = useMemo(() => {
+    type Section = MonitorProps['sections'][number]
+    const cache = new WeakMap<Section, Section>()
+    return (section: Section) => {
+      const previous = cache.get(section)
+      if (previous) return previous
+      const next = { ...section, edit }
+      cache.set(section, next)
+      return next
+    }
+  }, [edit])
+  const sections = useMemo(() => edit ? monitor.sections.map(withEditor) : monitor.sections,
+    [edit, monitor.sections, withEditor])
   if (denied) return <main className="stack-empty" role="alert">Linear access is unavailable.</main>
-  return <>
+  return <LiveCards.Provider value={model}>
     {actionError && <p className="stack-empty" role="alert">{actionError}</p>}
     <Monitor {...monitor} connection={connection} lookup={lookup ?? monitor.lookup}
-      sections={edit ? monitor.sections.map(section => ({ ...section, edit })) : monitor.sections}/>
-  </>
+      sections={sections}/>
+  </LiveCards.Provider>
 }

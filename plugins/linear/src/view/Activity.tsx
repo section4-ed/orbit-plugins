@@ -1,21 +1,16 @@
+import { memo } from 'react'
 import { ArrowRight, BellRing, CheckCircle2, CircleDashed, Clock, GitBranch, Link2, LoaderCircle, MessageSquare } from 'lucide-react'
+import { verifyIssueUrl, isUuid } from '../data/parse'
+import type { Family, Member, Activity as Status } from '../links/types'
 import type { IssueMatch } from '../data/types'
 import { TicketChip } from './TicketChip'
 import { displayTitle } from './title'
 
-type Status = 'working' | 'waiting' | 'idle' | 'earlier'
-type Member = {
-  ref: string
-  title: string
-  summary: string
-  provider: string
-  startedAt: number
-  branch?: string
-  checks?: { passed: number, total: number }
-  created?: readonly IssueMatch[]
-}
 type Props = {
-  family: { root: string, activity: Status, members: readonly Member[], openTarget: string }
+  family: Pick<Family, 'root' | 'activity' | 'openTarget' | 'openLabel' | 'waitingLabel' | 'stepLine'> & {
+    members: readonly (Pick<Member, 'ref' | 'title' | 'summary' | 'provider' | 'startedAt' | 'branch' | 'stepLine'> &
+      Partial<Pick<Member, 'checks' | 'created'>>)[]
+  }
   now: number
   open: (ref: string) => void
   external: (url: string) => void
@@ -25,7 +20,7 @@ type Props = {
   projectName?: string | undefined
 }
 
-const status = {
+const status: Record<Status, {label: string; Icon: typeof Clock}> = {
   working: { label: 'Working', Icon: LoaderCircle },
   waiting: { label: 'Needs you', Icon: BellRing },
   idle: { label: 'Idle', Icon: Clock },
@@ -41,19 +36,35 @@ function elapsed(ms: number) {
   return Math.floor(mins / 1440) + 'd'
 }
 
-export function Activity({ family, open, external, now, home, ticket, projectName, edit }: Props) {
+// Orbit supplies display keys for created tickets. A key alone cannot distinguish workspaces.
+function badgeId(issue: IssueMatch) {
+  const workspaceSlug = issue.url && URL.parse(issue.url)?.pathname.split('/')[1]
+  return workspaceSlug && verifyIssueUrl(issue.url, { workspaceSlug }, issue.key)
+    ? workspaceSlug + '/' + issue.key : issue.id
+}
+
+export const Activity = memo(function Activity({ family, open, external, now, home, ticket, projectName, edit }: Props) {
   const root = family.members.find(m => m.ref === family.root)
   if (!root) return null
   const active = family.members.find(m => m.ref === family.openTarget) ?? root
-  const { label, Icon } = status[family.activity]
+  const { label: fallback, Icon } = status[family.activity]
+  const label = family.waitingLabel || fallback
+  const summary = active.stepLine || family.stepLine || active.summary
   const { branch, checks } = root
-  const created = new Map(family.members.flatMap(m => m.created ?? []).map(t => [t.id, t]))
-  if (ticket) created.delete(ticket.id)
-  const badges = Array.from(created.values()).map(t => <TicketChip key={t.id} ticket={t} onOpen={external} />)
+  const created = new Map<string, IssueMatch>()
+  const primary = ticket && badgeId(ticket)
+  for (const member of family.members) {
+    for (const issue of member.created ?? []) {
+      const id = badgeId(issue)
+      if (ticket && ((isUuid(ticket.id) && issue.id === ticket.id) || (id === primary && id.includes('/')))) continue
+      created.set(id, issue)
+    }
+  }
+  const badges = Array.from(created, ([id, t]) => <TicketChip key={id} ticket={t} onOpen={external} />)
 
   return <article className="activity-card" data-card-ref={family.root} data-activity={family.activity}>
     <button type="button" className="session-main" data-session-ref={family.root}
-      aria-label={root.title + ' · ' + label + (active !== root ? ' · Open ' + active.title : '')}
+      aria-label={root.title + ' · ' + label + (active !== root ? ' · ' + (family.openLabel || 'Open ' + active.title) : '')}
       onClick={() => open(active.ref)}>
       <span className="session-first">
         <span className="session-name">{displayTitle(root.title, ticket?.key)}</span>
@@ -63,7 +74,7 @@ export function Activity({ family, open, external, now, home, ticket, projectNam
         </span>
       </span>
       {active !== root && <span className="session-child"><ArrowRight aria-hidden size={14} /><span>{active.title}</span></span>}
-      {active.summary && <span className="session-summary">{active.summary}</span>}
+      {summary && <span className="session-summary">{summary}</span>}
     </button>
     <div className="session-meta">
       <time dateTime={new Date(root.startedAt).toISOString()} title={new Date(root.startedAt).toLocaleString()}>
@@ -83,4 +94,4 @@ export function Activity({ family, open, external, now, home, ticket, projectNam
         onClick={() => edit(root.ref)}><Link2 size={16} aria-hidden /></button>}
     </div>
   </article>
-}
+})

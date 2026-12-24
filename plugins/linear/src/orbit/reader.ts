@@ -83,5 +83,6 @@ export async function connectReader(api: ProjectsApi, revoke: () => void, signal
   }
   const canChange = Array.isArray(connection.capabilities) && connection.capabilities.includes('connections.change')
   const canCache = Array.isArray(connection.capabilities) && connection.capabilities.includes('view.cache')
-  return { connection, channel, reader, provider, canChange, canCache }
+  const canWatch = Array.isArray(connection.capabilities) && connection.capabilities.includes('sessions.changes')
+  return { connection, channel, reader, provider, canChange, canCache, canWatch }
 }

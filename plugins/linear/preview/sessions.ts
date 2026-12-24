@@ -1,6 +1,5 @@
 import type { Identity } from '../src/data/types'
 import { applyLinkEdit, withLaunchLinks } from '../src/links/book'
-import { summarizeFamily } from '../src/links/placement'
 import { sameIdentity } from '../src/links/types'
 import type { Activity, Family, LinkBook, Member, Snapshot } from '../src/links/types'
 import { sampleIdentity, sampleIssueIds, sampleIssues, sampleProjectIds, sampleProjects } from './fixtures'
@@ -32,6 +31,16 @@ function project(id: string) {
 
 function member(details: Omit<Member, 'provider' | 'checks' | 'created'> & Partial<Pick<Member, 'checks' | 'created'>>): Member {
   return { provider: 'Codex', checks: { passed: 0, total: 0 }, created: [], ...details }
+}
+
+// The installed view receives these decisions directly from Orbit.
+function summarizeFamily(family: Family): Family {
+  const { members } = family
+  const waiting = members.find(member => member.activity === 'waiting' && member.ref === family.openTarget)
+    ?? members.find(member => member.activity === 'waiting')
+  if (waiting) return { ...family, activity: 'waiting', openTarget: waiting.ref }
+  if (members.some(member => member.activity === 'working')) return { ...family, activity: 'working', openTarget: family.root }
+  return { ...family, activity: members.some(member => member.activity === 'idle') ? 'idle' : 'earlier', openTarget: family.root }
 }
 
 function family(root: Member, children: Member[] = []): Family {

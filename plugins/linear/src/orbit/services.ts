@@ -11,7 +11,7 @@ import { createRecords } from './records'
 export async function createView(api: ProjectsApi, kind: 'tab' | 'action', signal: AbortSignal,
   fail: (message: string, reason?: 'revoked') => void, replacing: () => void) {
   const revoke = () => fail('Linear access is unavailable.', 'revoked')
-  const { connection: { viewCache, ...connection }, channel, reader, provider, canChange, canCache } = await connectReader(api, revoke, signal)
+  const { connection: { viewCache, ...connection }, channel, reader, provider, canChange, canCache, canWatch } = await connectReader(api, revoke, signal)
   signal.throwIfAborted()
   const sessionRef = kind === 'action' ? connection.sessionRef : undefined
   if (kind === 'action' && !sessionRef) throw new Error('Missing session.')
@@ -37,7 +37,7 @@ export async function createView(api: ProjectsApi, kind: 'tab' | 'action', signa
   })
   const { positions } = model.getSnapshot().monitor
   if (connection.returnKey && positions.normal?.ref === connection.returnKey) positions.focusAnchor = positions.normal
-  const cards = watchCards(channel, connection, model, revoke)
+  const cards = watchCards(channel, connection, model, revoke, canWatch)
   const labels = publishLabels(channel, model, sessionRef)
   function dispose() {
     labels.dispose()

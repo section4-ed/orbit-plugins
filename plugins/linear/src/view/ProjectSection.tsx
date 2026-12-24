@@ -1,6 +1,7 @@
-import { createContext, memo, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronDown, ChevronRight, FolderKanban, Pin, Plus, RotateCw } from 'lucide-react'
 import type { Issue, Project } from '../data/types'
+import type { ProjectsModel } from './state'
 import { Activity } from './Activity'
 import { IssueMarkdown } from './IssueMarkdown'
 import { searchSection, type Card, type Row, type SectionData } from './search'
@@ -136,7 +137,14 @@ export function projectContent(config: ProjectConfig) {
 
 export type ProjectContent = NonNullable<ReturnType<typeof projectContent>>
 
-function SessionCard({ card: { family, related, ticket }, config }: { card: Card, config: ProjectConfig }) {
+export const LiveCards = createContext<ProjectsModel | null>(null)
+const idle = () => () => {}
+
+function SessionCard({ card: { family: initial, related, ticket }, config }: { card: Card, config: ProjectConfig }) {
+  // Keep display-only changes independent of issue rollups and stack measurements.
+  const model = useContext(LiveCards)
+  const family = useSyncExternalStore(model?.subscribe ?? idle,
+    () => model?.getSnapshot().placement.byRoot.get(initial.root)?.family ?? initial)
   const now = useContext(ActivityTime)
   const { open, edit, external } = config
   const root = family.members.find(m => m.ref === family.root)

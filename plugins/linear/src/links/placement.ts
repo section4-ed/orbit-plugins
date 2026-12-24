@@ -33,42 +33,65 @@ function append<T>(index: Map<string, T[]>, key: string, value: T) {
   else index.set(key, [value])
 }
 
-export function summarizeFamily(family: Family): Family {
-  const { members } = family
-  const waiting = members.find(member => member.activity === 'waiting' && member.ref === family.openTarget)
-    ?? members.find(member => member.activity === 'waiting')
-  if (waiting) return { ...family, activity: 'waiting', openTarget: waiting.ref }
-  if (members.some(member => member.activity === 'working')) return { ...family, activity: 'working', openTarget: family.root }
-  return { ...family, activity: members.some(member => member.activity === 'idle') ? 'idle' : 'earlier', openTarget: family.root }
+export function place(snapshot: Snapshot, book: LinkBook, matches: readonly IssueMatch[]): Placement {
+  return preparePlacement(snapshot, book, matches).placement
 }
 
-export function place(snapshot: Snapshot, book: LinkBook, matches: readonly IssueMatch[]): Placement {
+// Reuse issue resolution and ordering for activity-only patches. A change in any
+// input to automatic linking or launch receipts needs reconciliation.
+export function preparePlacement(snapshot: Snapshot, book: LinkBook, matches: readonly IssueMatch[]) {
   const identity = snapshot.identity ?? book.identity
+  const issues = new Map(collectMatchEvidence([{ issues: matches }], new Map(), new WeakMap())
+    .matches.map(issue => [issue.id, issue]))
+  const order = (family: Family) => linkEntry(book, family.root)?.order || family.members[0]?.startedAt || 0
+  const compare = (a: Family, b: Family) => order(a) - order(b) || a.root.localeCompare(b.root)
+  let families = snapshot.families.filter(family => !identity || familyMatchesIdentity(family, identity)).sort(compare)
+  const placement = placeOrdered(identity, book, issues, families)
+  return {
+    placement,
+    update(next: Snapshot, links: LinkBook) {
+      if (links !== book || next.families.length !== families.length ||
+        (identity && next.identity && !sameIdentity(identity, next.identity))) return
+      const byRoot = new Map(next.families.map(f => [f.root, f]))
+      const updated: Family[] = []
+      let moved = false
+      for (const previous of families) {
+        const family = byRoot.get(previous.root)
+        if (!family) return
+        if (family !== previous) {
+          if (linkInputs(family) !== linkInputs(previous)) return
+          moved ||= order(family) !== order(previous)
+        }
+        updated.push(family)
+      }
+      if (moved) updated.sort(compare)
+      families = updated
+      return placeOrdered(identity, book, issues, updated)
+    },
+  }
+}
+
+function linkInputs(family: Family) {
+  const root = family.members[0]
+  return JSON.stringify([family.origin, family.evidence, root?.title, root?.branch])
+}
+
+function placeOrdered(identity: Identity | undefined, book: LinkBook, issues: Map<string, IssueMatch>, ordered: Family[]) {
   const result: Placement = {
     byProject: new Map(), byRoot: new Map(), counts: new Map(),
     active: new Set(), working: new Set(), home: [], ...(identity && { identity }),
   }
   if (identity && book.identity && !sameIdentity(identity, book.identity)) return result
 
-  const issues = new Map(collectMatchEvidence([{ issues: matches }], new Map(), new WeakMap())
-    .matches.map(issue => [issue.id, issue]))
   const forProject = (id: string) => {
     const project = result.byProject.get(id) ?? emptyProject()
     result.byProject.set(id, project)
     result.counts.set(id, project.counts)
     return project
   }
-  const ordered = snapshot.families
-    .filter(family => !identity || familyMatchesIdentity(family, identity))
-    .map(family => {
-      const entry = linkEntry(book, family.root)
-      return { family, entry, order: entry?.order || family.members[0]?.startedAt || 0 }
-    })
-    .sort((a, b) => a.order - b.order || a.family.root.localeCompare(b.family.root))
-
-  for (const { family: raw, entry } of ordered) {
-    if (result.byRoot.has(raw.root)) continue
-    const family = summarizeFamily(raw)
+  for (const family of ordered) {
+    const entry = linkEntry(book, family.root)
+    if (result.byRoot.has(family.root)) continue
     result.home.push(family)
 
     const issue = entry?.primary ? issues.get(entry.primary) ?? null : null

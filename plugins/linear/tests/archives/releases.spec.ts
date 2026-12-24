@@ -32,17 +32,23 @@ test('executes the API 0.0.2 archive under the guest CSP using only a synthetic 
     }
   }
   let revision = 0
+  let wake: (() => void) | undefined
   const calls: [string, unknown][] = []
   await page.exposeFunction('call', (method:string, input:unknown) => {
     calls.push([method,input])
     switch (method) {
       case 'connect': return {
         identity,sessions,book,revision,preferences:defaults([sampleProjectIds.reporting]),
-        provider:'claude', capabilities:['connections.change'],
+        provider:'claude', capabilities:['connections.change','sessions.changes'],
       }
       case 'changeConnection': return 'unchanged'
       case 'read': return read(input as ReadRequest)
       case 'contextRead': return read(input as ReadRequest)
+      case 'waitCards': return new Promise<boolean>(resolve => { wake = () => resolve(true) })
+      case 'cardChanges': return { identity, revision:sessions.revision+1, changed:[{
+        ...sessions.families.find(f => f.root === refs.reporting)!,
+        waitingLabel:'Review requested', openLabel:'Open compatibility check',
+      }] }
       case 'snapshot': return sessions
       case 'save': return ++revision
       default: return undefined
@@ -83,6 +89,11 @@ test('executes the API 0.0.2 archive under the guest CSP using only a synthetic 
   await expect(page.locator('.session-context').first()).toHaveCount(1)
   await expect(page.locator('.projects-monitor')).toHaveCSS('display','flex')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expect.poll(() => !!wake).toBe(true)
+  wake!()
+  await expect(page.getByText('Review requested', {exact:true})).toBeVisible()
+  expect(calls.filter(([method]) => method === 'cardChanges' || method === 'snapshot'))
+    .toEqual([['cardChanges', {revision:sessions.revision}]])
   await title.click()
   await expect.poll(() => calls.find(([method]) => method === 'open')).toEqual([
     'open', {ref:refs.waitingChild, returnKey:refs.reporting},

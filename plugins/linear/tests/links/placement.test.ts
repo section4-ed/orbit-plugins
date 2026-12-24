@@ -5,7 +5,7 @@ import { projectTree } from '../../src/data/tree'
 import type { Issue, IssueMatch } from '../../src/data/types'
 import { applyLinkEdit, inferLinks } from '../../src/links/book'
 import { detectCandidates, inferFromTitle } from '../../src/links/candidates'
-import { cardsForPage, collectMatchEvidence, place } from '../../src/links/placement'
+import { cardsForPage, collectMatchEvidence, place, preparePlacement } from '../../src/links/placement'
 import type { FreshPage } from '../../src/links/placement'
 import { visibleProjects } from '../../src/view/stack'
 
@@ -112,4 +112,25 @@ it('excludes mismatched family identities from Home, placements, references and 
   expect(placed.active.has(pinA)).toBe(false)
   expect(placed.active.has(pinB)).toBe(false)
   expect(placed.active.has(automaticC)).toBe(true)
+})
+
+it('reuses resolved issues for activity only and rechecks changed linking inputs', () => {
+  const sessions = sampleSessions(sampleIdentity)
+  const book = sampleLinkBook(sampleIdentity)
+  const prepared = preparePlacement(sessions, book, sampleIssues)
+  const first = sessions.families.find(f => book.entries[f.root]?.order)!
+  const root = first.members[0]!
+  const updated = { ...first, activity: 'working' as const,
+    members: [{ ...root, startedAt: root.startedAt + 1 }, ...first.members.slice(1)] }
+  const others = sessions.families.filter(f => f !== first)
+  const next = { ...sessions, families: [...others, updated] }
+  expect(prepared.update(next, book)).toEqual(place(next, book, sampleIssues))
+  const free = { entries: {} }
+  const unlinked = preparePlacement(sessions, free, sampleIssues)
+  updated.members[0]!.startedAt = Number.MAX_SAFE_INTEGER
+  expect(unlinked.update(next, free)).toEqual(place(next, free, sampleIssues))
+  expect(prepared.update(next, { ...book })).toBeUndefined()
+  expect(prepared.update({ ...next, identity: switchedIdentity }, book)).toBeUndefined()
+  expect(prepared.update({ ...sessions, families: [{ ...first, evidence: { inferenceDisabled: true } },
+    ...others] }, book)).toBeUndefined()
 })

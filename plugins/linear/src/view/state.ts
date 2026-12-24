@@ -1,7 +1,7 @@
 import { isRestored, type ProjectCache } from '../data/cache'
 import { applyLinkEdit, inferLinks, linkEntry } from '../links/book'
 import { detectCandidates, type CandidateSource } from '../links/candidates'
-import { collectMatchEvidence, place, type FreshPage } from '../links/placement'
+import { collectMatchEvidence, place, preparePlacement, type Placement, type FreshPage } from '../links/placement'
 import { familyMatchesIdentity, sameIdentity, type LinkBook, type LinkEdit, type SessionRef, type Snapshot } from '../links/types'
 import { verifyIssueUrl } from '../data/parse'
 import { createProjectController } from '../data/project'
@@ -240,7 +240,9 @@ export function createModel(services: Services) {
     }))
   }
 
+  let updatePlacement: ReturnType<typeof preparePlacement>['update'] | undefined
   function reconcile() {
+    updatePlacement = undefined
     if (!sessions.families.length) return place(sessions, book, [])
     const current = controller.getSnapshot()
     const pages: FreshPage[] = []
@@ -273,7 +275,9 @@ export function createModel(services: Services) {
       }
       for (const id of new Set([...rechecks, ...[...linkedIds()].filter(id => !attemptedIds.has(id))])) void exact(id)
     }
-    return place(sessions, book, matches)
+    const prepared = preparePlacement(sessions, book, matches)
+    updatePlacement = prepared.update
+    return prepared.placement
   }
 
   function shownTree(tree: ProjectTree | null, projectId: string) {
@@ -374,14 +378,25 @@ export function createModel(services: Services) {
     void runAction(() => services.requestStart({ account: identity, projectId, ...(issueId && { issueId }) }))
   }
 
-  function makeSnapshot() {
+  function makeSnapshot(placement = reconcile(), previous?: MonitorProps['sections']) {
+    // Only activity patches reuse sections. Account, link, page and preference
+    // changes go through full reconciliation with fresh section inputs.
+    const prior = new Map(previous?.map(section => [section.project.id, section]))
+    const unchanged = ({ family }: Card) => {
+      const next = placement.byRoot.get(family.root)?.family
+      if (next === family) return true
+      if (!next || next.activity !== family.activity || next.members.length !== family.members.length) return false
+      if (!linkEntry(book, family.root)?.order && next.members[0]?.startedAt !== family.members[0]?.startedAt) return false
+      return family.members.every((member, i) => member.title === next.members[i]?.title)
+    }
     const current = controller.getSnapshot()
-    const placement = reconcile()
     const catalog = denied ? null : current.catalog
     const projects = catalog ? visibleProjects(catalog, prefs, placement) : []
     const monitor: Omit<MonitorProps, 'connection'> = {
       catalog: catalog ?? { identity, projects: [], assignmentsAvailable: false },
       sections: projects.map(project => {
+        const section = prior.get(project.id)
+        if (section && section.direct.every(unchanged) && [...section.byIssue.values()].every(list => list.every(unchanged))) return section
         const page = current.pages.get(project.id)
         const cards = placement.byProject.get(project.id)
         const byIssue = new Map<string, Card[]>()
@@ -411,6 +426,9 @@ export function createModel(services: Services) {
         || [...current.pages.values()].some(page => page.loading),
       initialProgress: catalog ? null : projectsRead, catalogFailed: !!current.catalogError,
     }
+    if (previous && previous.length === monitor.sections.length && previous.every((section, i) => section === monitor.sections[i])) {
+      monitor.sections = previous
+    }
     return {
       monitor, placement, sessions, book, homeCatalog: editorCatalog ?? catalog, denied: denied || current.denied,
       actionError,
@@ -426,9 +444,9 @@ export function createModel(services: Services) {
   }
   let snapshot = makeSnapshot()
   controller.setDisplayed(snapshot.monitor.sections.map(({ project }) => project.id))
-  function rebuild() {
+  function rebuild(placement?: Placement) {
     if (disposed) return
-    snapshot = makeSnapshot()
+    snapshot = makeSnapshot(placement, placement && snapshot.monitor.sections)
     controller.setDisplayed(snapshot.monitor.sections.map(({ project }) => project.id))
     for (const listener of listeners) listener()
   }
@@ -480,7 +498,8 @@ export function createModel(services: Services) {
     setSessions(next: Snapshot) {
       if (denied || disposed) return
       sessions = scopeSessions(next)
-      rebuild()
+      if (!paused) syncStoredBook()
+      rebuild(updatePlacement?.(sessions, book))
     },
     dispose() {
       if (disposed) return

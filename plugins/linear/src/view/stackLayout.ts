@@ -8,7 +8,10 @@ type SessionLocation = { index: number, issueId?: string, related: boolean }
 export type StackSection = Omit<ProjectConfig, 'all' | 'query' | 'jump'>
 export type StackJump = { projectId: string, issueId: string }
 
-export function stackLayout(sections: StackSection[], query: string, all: boolean, jump: StackJump | null) {
+export type SectionCache = WeakMap<StackSection, ProjectContent | null>
+
+export function stackLayout(sections: StackSection[], query: string, all: boolean, jump: StackJump | null,
+  cache?: SectionCache) {
   const blocks: Block[] = []
   const keys = new Map<string, number>()
   const projects = new Map<string, Project>()
@@ -17,7 +20,11 @@ export function stackLayout(sections: StackSection[], query: string, all: boolea
 
   for (const section of sections) {
     const id = section.project.id
-    const content = projectContent({ ...section, query, all, jump: jump?.projectId === id ? jump.issueId : null })
+    let content = cache?.get(section)
+    if (content === undefined) {
+      content = projectContent({ ...section, query, all, jump: jump?.projectId === id ? jump.issueId : null })
+      cache?.set(section, content)
+    }
     if (!content) continue
     const project = { content, first: blocks.length, end: blocks.length + content.parts.length + 1 }
     projects.set(id, project)

@@ -242,3 +242,29 @@ it('returns to a loaded view without another provider read and keeps manual sync
   await model.refresh()
   expect(reads.getSnapshot().counts.total).toBe(first.total * 2)
 })
+
+it('keeps every project section for an unlinked activity change', async () => {
+  const {model} = setup()
+  render(<Projects connection={connection} model={model}/>)
+  await screen.findByRole('button', { name: 'Migrate endpoints' })
+  const { sessions, monitor } = model.getSnapshot()
+  expect(monitor.sections.length).toBeGreaterThan(1)
+  const families = sessions.families.map(f => f.root === sampleSessionRefs.unlinked ? { ...f, stepLine: 'Changed' } : f)
+  expect(families.some((f, i) => f !== sessions.families[i])).toBe(true)
+  act(() => model.setSessions({ ...sessions, families }))
+  expect(model.getSnapshot().monitor.sections).toBe(monitor.sections)
+})
+
+it('updates linked session details without rebuilding the issue tree', async () => {
+  const {model} = setup()
+  render(<Projects connection={connection} model={model}/>)
+  await screen.findByText('Review endpoint changes')
+  const {sessions, monitor} = model.getSnapshot()
+  const families = sessions.families.map(f => f.root !== sampleSessionRefs.reporting ? f : {
+    ...f, members: f.members.map(member => member.ref === f.openTarget
+      ? {...member, stepLine:'Updated live step'} : member),
+  })
+  act(() => model.setSessions({ ...sessions, families }))
+  expect(model.getSnapshot().monitor.sections).toBe(monitor.sections)
+  expect(screen.getByText('Updated live step')).toBeVisible()
+})

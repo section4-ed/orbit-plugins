@@ -6,7 +6,7 @@ import manifest from '../manifest.json' with { type: 'json' }
 import pkg from '../package.json' with { type: 'json' }
 
 const sdk = await readFile('sdk/orbit-projects-v0.0.2.d.ts')
-if (createHash('sha256').update(sdk).digest('hex') !== 'a1ab0307ca8e1175c9dcf731c40c090933f54bace2e53af884bd9b0d61d83f7b') {
+if (createHash('sha256').update(sdk).digest('hex') !== '596cace5804badb550ab6d98ef114f465a892b6448f5680b9a64347de2836f92') {
   throw new Error('Orbit guest API declarations changed. Review the SDK pin before packaging.')
 }
 const required = ['sessions.cardData','sessions.interactive','connectors.read:provider-reads']

@@ -10,6 +10,7 @@ export type Member = {
   ref: SessionRef
   title: string
   activity: Activity
+  stepLine?: string
   summary: string
   provider: string
   startedAt: number
@@ -40,6 +41,9 @@ export type Family = {
   members: Member[]
   activity: Activity
   openTarget: SessionRef
+  waitingLabel?: string
+  openLabel?: string
+  stepLine?: string
   evidence?: SessionEvidence
   origin?: LaunchOrigin
 }

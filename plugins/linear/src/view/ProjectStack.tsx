@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { flushSync } from 'react-dom'
 import { ActivityClock, type DetailCache, ProjectHeading, ProjectPartView } from './ProjectSection'
 import { captureAnchor, findSessionNavigation, restoreAnchor, sessionNavigationSelector, type Anchor } from './scroll'
-import { StackHeights, stackLayout, type StackJump, type StackSection } from './stackLayout'
+import { StackHeights, stackLayout, type StackJump, type StackSection, type SectionCache } from './stackLayout'
 import type { Positions } from './Monitor'
 
 const overscan = 550
@@ -18,7 +18,8 @@ export function ProjectStack({ sections, query, all, jump, positions, saveAnchor
 }) {
   const root = useRef<HTMLDivElement>(null)
   const measurements = useMemo(() => new Map<string, number>(), [])
-  const layout = useMemo(() => stackLayout(sections, query, all, jump), [sections, query, all, jump])
+  const cache = useMemo<SectionCache>(() => new WeakMap(), [query, all, jump])
+  const layout = useMemo(() => stackLayout(sections, query, all, jump, cache), [sections, query, all, jump, cache])
   const heights = useMemo(() => new StackHeights(layout, measurements), [layout, measurements])
   const [viewport, setViewport] = useState({ top: 0, height: 700 })
   const latestViewport = useRef(viewport)

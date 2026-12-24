@@ -41,3 +41,28 @@ it('displays the primary chip only on Home and keeps distinct created tickets', 
   rerender(<Activity family={family} open={vi.fn()} external={vi.fn()} now={121000} />)
   expect(screen.getByText(root.title)).toBeVisible()
 })
+
+it('uses native activity details and recognizes the primary issue by workspace and key', () => {
+  const primary = { ...ticket, id: crypto.randomUUID() }
+  const projected = { ...ticket, id: ticket.key }
+  const other = { ...projected, url: 'https://linear.app/other/issue/ENG-10' }
+  const linked = { ...family, waitingLabel:'Approval', openLabel:'Open child', members:[
+    { ...root, created:[projected, other] }, { ...child, stepLine:'Waiting for approval' },
+  ] }
+  render(<Activity family={linked} ticket={primary} open={vi.fn()} external={vi.fn()} now={121000}/>)
+  expect(screen.getByRole('button',{name:/Approval · Open child/})).toBeVisible()
+  expect(screen.getByText('Waiting for approval')).toBeVisible()
+  expect(screen.getAllByText(ticket.key)).toHaveLength(1)
+  expect(screen.queryByText(/created issues/)).toBeNull()
+  cleanup()
+  linked.members[0] = { ...root, created:[projected] }
+  render(<Activity family={linked} ticket={primary} open={vi.fn()} external={vi.fn()} now={121000}/>)
+  expect(screen.queryByText(ticket.key)).toBeNull()
+})
+
+it('prefers live family activity over the root’s previous summary', () => {
+  const working = { ...family, openTarget: root.ref, activity: 'working' as const, stepLine: 'Running checks' }
+  render(<Activity family={working} open={vi.fn()} external={vi.fn()} now={121000}/>)
+  expect(screen.getByText('Running checks')).toBeVisible()
+  expect(screen.queryByText(root.summary)).toBeNull()
+})

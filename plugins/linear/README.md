@@ -40,6 +40,11 @@ can stay visible while the tab refreshes. Linked tickets are verified again for 
 **Sync now** arrow to request fresh results at any time. The arrow shows when a refresh is in progress.
 The connector reads complete pages for a project refresh. Switching away stops refresh work.
 
+Session cards follow Orbit’s activity changes while the view is visible. A recent Orbit host
+sends only the changed families. Older hosts use full snapshots. A waiting card shows the
+reason supplied by Orbit and opens the session that needs attention. Matching a created
+ticket to the primary issue requires a common UUID or a matching workspace and issue key.
+
 Large stacks render the rows near the viewport. Search still covers the loaded stack, including rows
 outside the viewport.
 
